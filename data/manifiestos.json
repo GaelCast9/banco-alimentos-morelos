@@ -1,0 +1,27 @@
+[
+  {
+    "folioDonacion": "MAN-2026-0001",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-12-06T08:10:00-06:00",
+    "timestampCierre": "2026-12-06T08:42:00-06:00",
+    "coordenadasAnden": { "lat": 18.9211, "lng": -99.2345, "precisionMetros": 18 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Yogurt natural 1L",
+        "cantidadCajas": 4,
+        "pesoBrutoKg": 32,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 30,
+        "fechaCaducidad": "2026-12-08",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  }
+]

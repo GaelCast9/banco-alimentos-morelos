@@ -1,0 +1,32 @@
+[
+  {
+    "idCategoria": "CAT-LAC",
+    "nombreCategoria": "lacteos",
+    "diasMinimosVigencia": 2,
+    "requiereRefrigeracion": true
+  },
+  {
+    "idCategoria": "CAT-FRU",
+    "nombreCategoria": "frutas_verduras",
+    "diasMinimosVigencia": 1,
+    "requiereRefrigeracion": false
+  },
+  {
+    "idCategoria": "CAT-PAN",
+    "nombreCategoria": "panaderia",
+    "diasMinimosVigencia": 1,
+    "requiereRefrigeracion": false
+  },
+  {
+    "idCategoria": "CAT-ABA",
+    "nombreCategoria": "abarrotes",
+    "diasMinimosVigencia": 15,
+    "requiereRefrigeracion": false
+  },
+  {
+    "idCategoria": "CAT-CAR",
+    "nombreCategoria": "carnicos",
+    "diasMinimosVigencia": 2,
+    "requiereRefrigeracion": true
+  }
+]

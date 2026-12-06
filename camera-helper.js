@@ -1,0 +1,1 @@
+window.CameraHelper = window.CameraHelper || {};

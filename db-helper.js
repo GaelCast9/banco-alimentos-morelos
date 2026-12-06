@@ -1,0 +1,1 @@
+window.DBHelper = window.DBHelper || {};

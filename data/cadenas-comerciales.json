@@ -1,0 +1,32 @@
+[
+  {
+    "idSucursal": "SUC-001",
+    "nombreCadena": "Supermercado Norte",
+    "sucursal": "Cuernavaca Centro",
+    "direccion": "Av. Morelos Sur 210, Cuernavaca, Mor.",
+    "latitudAnden": 18.9211,
+    "longitudAnden": -99.2345,
+    "requiereCadenaFrio": true,
+    "activa": true
+  },
+  {
+    "idSucursal": "SUC-002",
+    "nombreCadena": "Abarrotes del Valle",
+    "sucursal": "Jiutepec Industrial",
+    "direccion": "Blvd. Cuauhnáhuac Km 6.5, Jiutepec, Mor.",
+    "latitudAnden": 18.8814,
+    "longitudAnden": -99.1762,
+    "requiereCadenaFrio": true,
+    "activa": true
+  },
+  {
+    "idSucursal": "SUC-003",
+    "nombreCadena": "Mercado Express Sur",
+    "sucursal": "Temixco Plaza",
+    "direccion": "Carretera Federal México-Acapulco Km 85, Temixco, Mor.",
+    "latitudAnden": 18.8438,
+    "longitudAnden": -99.2251,
+    "requiereCadenaFrio": false,
+    "activa": true
+  }
+]

@@ -1,0 +1,203 @@
+// Configuracion de caches, TTL (24h) y limite FIFO (30)
+const CACHE_STATIC = 'ba-static-v1';
+const CACHE_CATALOGOS = 'ba-catalogos-v1';
+const CACHE_MANIFIESTOS = 'ba-manifiestos-v1';
+
+const CACHES_VALIDAS = [
+  CACHE_STATIC,
+  CACHE_CATALOGOS,
+  CACHE_MANIFIESTOS
+];
+
+const TTL_CATALOGOS_MS = 24 * 60 * 60 * 1000;
+const MAX_MANIFIESTOS_FIFO = 30;
+
+// Archivos del App Shell (rutas relativas para GitHub Pages)
+const APP_SHELL_FILES = [
+  './',
+  './index.html',
+  './styles.css',
+  './manifest.json',
+  './app.js',
+  './db-helper.js',
+  './geo-helper.js',
+  './camera-helper.js',
+  './icons/icon-192.png',
+  './icons/icon-512.png'
+];
+
+// Ciclo de vida: precache del App Shell
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_STATIC)
+      .then((cache) => cache.addAll(APP_SHELL_FILES))
+      .then(() => self.skipWaiting())
+  );
+});
+
+// Ciclo de vida: limpieza de caches anteriores
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((nombresCache) => {
+        return Promise.all(
+          nombresCache
+            .filter((nombre) => !CACHES_VALIDAS.includes(nombre))
+            .map((nombreObsoleto) => caches.delete(nombreObsoleto))
+        );
+      })
+      .then(() => self.clients.claim())
+  );
+});
+
+// Clasificadores de rutas por estrategia
+function esPeticionCatalogo(url) {
+  return url.pathname.includes('/data/cadenas-comerciales') ||
+         url.pathname.includes('/data/categorias-producto') ||
+         url.pathname.includes('/data/recolectores') ||
+         url.pathname.includes('/api/cadenas') ||
+         url.pathname.includes('/api/categorias') ||
+         url.pathname.includes('/api/recolectores');
+}
+
+function esPeticionManifiestos(url) {
+  return url.pathname.includes('/data/manifiestos') ||
+         url.pathname.includes('/api/manifiestos');
+}
+
+// Guardado en cache inyectando cabecera x-sw-timestamp
+function guardarEnCacheConTTL(nombreCache, request, responseOriginal) {
+  return responseOriginal.clone().blob()
+    .then((cuerpoBlob) => {
+      const nuevasCabeceras = new Headers(responseOriginal.headers);
+      nuevasCabeceras.set('x-sw-timestamp', Date.now().toString());
+
+      const respuestaConFecha = new Response(cuerpoBlob, {
+        status: responseOriginal.status,
+        statusText: responseOriginal.statusText,
+        headers: nuevasCabeceras
+      });
+
+      return caches.open(nombreCache)
+        .then((cache) => cache.put(request, respuestaConFecha));
+    });
+}
+
+// Expulsion FIFO al superar el limite maximo
+function limpiarCacheFIFO(nombreCache, limiteMaximo) {
+  return caches.open(nombreCache)
+    .then((cache) => {
+      return cache.keys()
+        .then((llaves) => {
+          if (llaves.length <= limiteMaximo) {
+            return;
+          }
+          const cantidadABorrar = llaves.length - limiteMaximo;
+          const llavesMasViejas = llaves.slice(0, cantidadABorrar);
+
+          return Promise.all(
+            llavesMasViejas.map((reqVieja) => cache.delete(reqVieja))
+          );
+        });
+    });
+}
+
+// Estrategia 1: Cache First (App Shell)
+function estrategiaAppShell(request) {
+  return caches.open(CACHE_STATIC)
+    .then((cache) => cache.match(request))
+    .then((cachedResponse) => {
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+      return fetch(request);
+    });
+}
+
+// Estrategia 2: Cache First con TTL de 24h (Catalogos)
+function estrategiaCatalogosConTTL(request) {
+  return caches.open(CACHE_CATALOGOS)
+    .then((cache) => cache.match(request))
+    .then((cachedResponse) => {
+      if (cachedResponse) {
+        const timestampGuardado = Number(cachedResponse.headers.get('x-sw-timestamp') || 0);
+        const edadMs = Date.now() - timestampGuardado;
+
+        if (timestampGuardado > 0 && edadMs < TTL_CATALOGOS_MS) {
+          return cachedResponse;
+        }
+      }
+
+      return fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.ok) {
+            return guardarEnCacheConTTL(CACHE_CATALOGOS, request, networkResponse)
+              .then(() => networkResponse);
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+          return new Response(
+            JSON.stringify({ error: 'Catálogo no disponible sin conexión.' }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } }
+          );
+        });
+    });
+}
+
+// Estrategia 3: Network First con fallback a cache y cuota FIFO (Manifiestos)
+function estrategiaManifiestosNetworkFirst(request) {
+  return fetch(request)
+    .then((networkResponse) => {
+      if (networkResponse && networkResponse.ok) {
+        const copiaParaCache = networkResponse.clone();
+
+        return caches.open(CACHE_MANIFIESTOS)
+          .then((cache) => cache.put(request, copiaParaCache))
+          .then(() => limpiarCacheFIFO(CACHE_MANIFIESTOS, MAX_MANIFIESTOS_FIFO))
+          .then(() => networkResponse);
+      }
+      return networkResponse;
+    })
+    .catch(() => {
+      return caches.open(CACHE_MANIFIESTOS)
+        .then((cache) => cache.match(request))
+        .then((cachedResponse) => {
+          if (cachedResponse) {
+            return cachedResponse;
+          }
+          return new Response(
+            JSON.stringify({ error: 'Historial no disponible sin conexión.' }),
+            { status: 503, headers: { 'Content-Type': 'application/json' } }
+          );
+        });
+    });
+}
+
+// Enrutador de peticiones GET
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') {
+    return;
+  }
+
+  const url = new URL(event.request.url);
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return;
+  }
+
+  if (esPeticionCatalogo(url)) {
+    event.respondWith(estrategiaCatalogosConTTL(event.request));
+    return;
+  }
+
+  if (esPeticionManifiestos(url)) {
+    event.respondWith(estrategiaManifiestosNetworkFirst(event.request));
+    return;
+  }
+
+  event.respondWith(estrategiaAppShell(event.request));
+});

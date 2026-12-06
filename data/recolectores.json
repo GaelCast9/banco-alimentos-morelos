@@ -1,0 +1,16 @@
+[
+  {
+    "idRecolector": "REC-01",
+    "nombreCompleto": "Carlos Mendoza Ruiz",
+    "numeroUnidad": "UNIDAD-04",
+    "rutaAsignada": "Ruta Norte – Cuernavaca",
+    "turno": "Matutino"
+  },
+  {
+    "idRecolector": "REC-02",
+    "nombreCompleto": "Laura Salinas Ortiz",
+    "numeroUnidad": "UNIDAD-07",
+    "rutaAsignada": "Ruta Oriente – Jiutepec",
+    "turno": "Vespertino"
+  }
+]

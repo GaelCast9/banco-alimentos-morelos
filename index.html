@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b1120">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>BancoAlimentos Morelos – Trazabilidad PWA</title>
+  <!-- Recursos PWA con rutas relativas -->
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+</head>
+<body>
+  <!-- Cabecera del App Shell -->
+  <header class="app-header">
+    <div class="header-identidad">
+      <h1>BancoAlimentos Morelos</h1>
+      <p class="subtitulo">Trazabilidad de Recolección y Control de Mermas</p>
+    </div>
+    <div class="header-acciones">
+      <span id="badge-red" class="badge badge-online" aria-live="polite">En Línea</span>
+      <button id="btn-instalar" class="btn btn-exito" type="button" hidden>Instalar App</button>
+    </div>
+  </header>
+
+  <!-- Guia manual iOS -->
+  <section id="instrucciones-ios" class="card aviso-ios" hidden>
+    <h2>Instalar en iPhone / iPad</h2>
+    <p>
+      Para instalar en iOS, pulsa el icono <strong>Compartir</strong> y selecciona
+      <strong>"Agregar a pantalla de inicio"</strong>.
+    </p>
+  </section>
+
+  <!-- Navegacion principal -->
+  <nav class="nav-tabs" aria-label="Secciones principales">
+    <button class="tab-btn activo" type="button" data-vista="vista-recoleccion">Recolección</button>
+    <button class="tab-btn" type="button" data-vista="vista-historial">Historial</button>
+    <button class="tab-btn" type="button" data-vista="vista-tablero">Tablero</button>
+  </nav>
+
+  <main class="contenedor">
+    <!-- Vista 1: Recoleccion en anden -->
+    <section id="vista-recoleccion" class="vista">
+      <article class="card">
+        <div class="card-header">
+          <h2>1. Llegada al Andén de Sucursal</h2>
+          <span id="fuente-catalogos" class="etiqueta-meta">Catálogos: cargando...</span>
+        </div>
+
+        <label class="campo">
+          <span>Sucursal / Cadena Comercial</span>
+          <select id="select-sucursal">
+            <option value="">Cargando sucursales...</option>
+          </select>
+        </label>
+
+        <label class="campo">
+          <span>Recolector y Unidad</span>
+          <select id="select-recolector">
+            <option value="">Cargando recolectores...</option>
+          </select>
+        </label>
+
+        <p id="estado-gps" class="estado-texto">Ubicación sin validar.</p>
+        <div class="controles">
+          <button id="btn-preparar-gps" class="btn btn-primario" type="button">Validar Llegada por GPS</button>
+        </div>
+
+        <div id="aviso-permiso-gps" class="subcard aviso-permiso" hidden>
+          <h3>Aviso de Ubicación</h3>
+          <p>Se consultará tu ubicación una sola vez para validar la llegada al andén de carga dentro de un radio de 150 metros.</p>
+          <button id="btn-confirmar-gps" class="btn btn-exito" type="button">Aceptar y Validar GPS</button>
+        </div>
+
+        <div id="bloque-plan-b-gps" class="subcard aviso-alerta" hidden>
+          <label class="campo">
+            <span>Folio físico de acceso a proveedores (Plan B)</span>
+            <input id="input-folio-anden" type="text" placeholder="Ej. PROV-2026-0451">
+          </label>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>2. Captura de Lotes Perecederos</h2>
+        <form id="form-lote" novalidate>
+          <label class="campo">
+            <span>Categoría de Alimento</span>
+            <select id="select-categoria" required>
+              <option value="">Cargando categorías...</option>
+            </select>
+          </label>
+
+          <label class="campo">
+            <span>Descripción del Producto</span>
+            <input id="input-descripcion" type="text" placeholder="Ej. Leche entera 1L / Pan bolillo" required>
+          </label>
+
+          <div class="grid-2">
+            <label class="campo">
+              <span>Cajas</span>
+              <input id="input-cajas" type="number" min="1" step="1" value="1" required>
+            </label>
+            <label class="campo">
+              <span>Fecha de Caducidad</span>
+              <input id="input-caducidad" type="date" required>
+            </label>
+          </div>
+
+          <div class="grid-2">
+            <label class="campo">
+              <span>Peso Bruto (kg)</span>
+              <input id="input-peso-bruto" type="number" min="0" step="0.1" placeholder="0.0" required>
+            </label>
+            <label class="campo">
+              <span>Peso Merma (kg)</span>
+              <input id="input-peso-merma" type="number" min="0" step="0.1" value="0" required>
+            </label>
+          </div>
+
+          <label id="campo-cadena-frio" class="checkbox-campo" hidden>
+            <input id="check-cadena-frio" type="checkbox">
+            <span>Confirmo temperatura adecuada de transporte refrigerado</span>
+          </label>
+
+          <p id="semaforo-preview" class="estado-texto">Semáforo sanitario pendiente de captura.</p>
+
+          <button id="btn-agregar-lote" class="btn btn-primario btn-bloque" type="submit">
+            Agregar Lote al Manifiesto
+          </button>
+        </form>
+
+        <ul id="lista-lotes-borrador" class="lista-items">
+          <li class="item-vacio">Aún no hay lotes agregados en borrador.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h2>3. Evidencia Fotográfica</h2>
+        <p id="estado-camara" class="estado-texto">Cámara inactiva.</p>
+
+        <div class="controles">
+          <button id="btn-preparar-camara" class="btn btn-primario" type="button">Solicitar Acceso a Cámara</button>
+          <button id="btn-capturar-foto" class="btn btn-exito" type="button" hidden>Capturar Evidencia</button>
+          <button id="btn-apagar-camara" class="btn btn-peligro" type="button" hidden>Apagar Cámara</button>
+        </div>
+
+        <div id="aviso-permiso-camara" class="subcard aviso-permiso" hidden>
+          <h3>Aviso de Privacidad y Uso de Cámara</h3>
+          <p>La cámara se utiliza únicamente para documentar mermas mayores al 15% o entregas sin donación. La imagen se comprime localmente a 800 px.</p>
+          <button id="btn-confirmar-camara" class="btn btn-exito" type="button">Aceptar y Encender Cámara</button>
+        </div>
+
+        <!-- Visor compatible con iOS (playsinline) y canvas para compresion -->
+        <video id="visor-camara" autoplay playsinline muted hidden></video>
+        <canvas id="canvas-compresion" hidden></canvas>
+      </article>
+
+      <article class="card">
+        <h2>4. Cierre de Manifiesto</h2>
+        <label class="campo">
+          <span>Observaciones de Recolección</span>
+          <textarea id="input-observaciones" rows="2" placeholder="Notas del andén o justificación de rango..."></textarea>
+        </label>
+        <button id="btn-cerrar-manifiesto" class="btn btn-exito btn-bloque" type="button">
+          Cerrar y Firmar Manifiesto
+        </button>
+      </article>
+    </section>
+
+    <!-- Vista 2: Historial y Outbox -->
+    <section id="vista-historial" class="vista" hidden>
+      <article class="card">
+        <div class="card-header">
+          <h2>Historial de Manifiestos</h2>
+          <button id="btn-recargar-historial" class="btn btn-secundario" type="button">Actualizar</button>
+        </div>
+        <p id="estado-historial" class="estado-texto">Cargando historial...</p>
+        <ul id="lista-historial-manifiestos" class="lista-items"></ul>
+      </article>
+
+      <article class="card">
+        <h2>Bandeja Outbox Local</h2>
+        <ul id="lista-outbox" class="lista-items">
+          <li class="item-vacio">Sin manifiestos pendientes en IndexedDB.</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- Vista 3: Tablero de acopio -->
+    <section id="vista-tablero" class="vista" hidden>
+      <article class="card">
+        <h2>Resumen de Acopio por Categoría</h2>
+        <div id="tablero-categorias" class="grid-2">
+          <div class="metrica">
+            <span class="metrica-titulo">Sucursales Activas</span>
+            <strong id="metrica-sucursales" class="metrica-valor">0</strong>
+          </div>
+          <div class="metrica">
+            <span class="metrica-titulo">Categorías</span>
+            <strong id="metrica-categorias" class="metrica-valor">0</strong>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <!-- Modulos JS ordenados -->
+  <script src="./db-helper.js"></script>
+  <script src="./geo-helper.js"></script>
+  <script src="./camera-helper.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

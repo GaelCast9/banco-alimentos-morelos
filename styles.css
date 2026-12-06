@@ -1,0 +1,349 @@
+/* Variables de alto contraste */
+:root {
+  --bg-principal: #0b1120;
+  --bg-superficie: #111c33;
+  --bg-campo: #0f172a;
+  --borde: #334155;
+  --texto-principal: #f8fafc;
+  --texto-secundario: #cbd5e1;
+  --primario: #2563eb;
+  --primario-hover: #1d4ed8;
+  --exito: #16a34a;
+  --alerta: #d97706;
+  --peligro: #dc2626;
+  --foco: #facc15;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--bg-principal);
+  color: var(--texto-principal);
+  line-height: 1.45;
+  padding-bottom: 2rem;
+}
+
+/* Cabecera y badges */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  background-color: #020617;
+  border-bottom: 2px solid var(--exito);
+  padding: 0.85rem 1rem;
+}
+
+.header-identidad h1 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: 0.01em;
+}
+
+.subtitulo {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: var(--texto-secundario);
+}
+
+.header-acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.badge-online {
+  background-color: #14532d;
+  color: #bbf7d0;
+  border: 1px solid #22c55e;
+}
+
+.badge-offline {
+  background-color: #7f1d1d;
+  color: #fecaca;
+  border: 1px solid #ef4444;
+}
+
+/* Navegacion por pestanas */
+.nav-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4rem;
+  max-width: 680px;
+  margin: 0.75rem auto 0;
+  padding: 0 0.75rem;
+}
+
+.tab-btn {
+  min-height: 46px;
+  border: 2px solid var(--borde);
+  border-radius: 8px;
+  background-color: var(--bg-superficie);
+  color: var(--texto-secundario);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab-btn.activo {
+  background-color: var(--primario);
+  border-color: #93c5fd;
+  color: #ffffff;
+}
+
+/* Tarjetas y contenedores */
+.contenedor {
+  max-width: 680px;
+  margin: 0.75rem auto 0;
+  padding: 0 0.75rem;
+}
+
+.card {
+  background-color: var(--bg-superficie);
+  border: 2px solid var(--borde);
+  border-radius: 10px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.card h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  color: #ffffff;
+}
+
+.card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.card-header h2 {
+  margin: 0;
+}
+
+.etiqueta-meta {
+  font-size: 0.78rem;
+  color: #fde047;
+  font-weight: 600;
+}
+
+.subcard {
+  margin-top: 0.75rem;
+  padding: 0.85rem;
+  border-radius: 8px;
+  border: 2px solid var(--borde);
+}
+
+.subcard h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.aviso-ios {
+  max-width: 656px;
+  margin: 0.75rem auto 0;
+  background-color: #1e3a8a;
+  border-color: #60a5fa;
+}
+
+.aviso-permiso {
+  background-color: #172554;
+  border-color: #60a5fa;
+}
+
+.aviso-alerta {
+  background-color: #451a03;
+  border-color: #f59e0b;
+}
+
+/* Formularios y botones */
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.6rem 0.75rem;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--texto-principal);
+  background-color: var(--bg-campo);
+  border: 2px solid var(--borde);
+  border-radius: 8px;
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+button:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.checkbox-campo {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.7rem;
+  margin-bottom: 0.75rem;
+  background-color: #0c4a6e;
+  border: 2px solid #38bdf8;
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+.checkbox-campo input[type="checkbox"] {
+  width: 22px;
+  min-height: 22px;
+  margin: 0;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.btn {
+  min-height: 46px;
+  padding: 0.6rem 1rem;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 700;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.btn-bloque {
+  width: 100%;
+}
+
+.btn-primario {
+  background-color: var(--primario);
+  border-color: #60a5fa;
+}
+
+.btn-primario:hover {
+  background-color: var(--primario-hover);
+}
+
+.btn-secundario {
+  background-color: #334155;
+  border-color: #64748b;
+}
+
+.btn-exito {
+  background-color: var(--exito);
+  border-color: #4ade80;
+}
+
+.btn-alerta {
+  background-color: var(--alerta);
+  border-color: #fcd34d;
+  color: #0b1120;
+}
+
+.btn-peligro {
+  background-color: var(--peligro);
+  border-color: #f87171;
+}
+
+.estado-texto {
+  margin: 0.5rem 0 0.75rem;
+  font-weight: 600;
+  color: #fde047;
+}
+
+/* Listas, metricas y visor */
+.lista-items {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lista-items li {
+  background-color: var(--bg-campo);
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  padding: 0.75rem;
+}
+
+.item-vacio {
+  color: var(--texto-secundario);
+  font-style: italic;
+}
+
+.metrica {
+  background-color: var(--bg-campo);
+  border: 2px solid var(--borde);
+  border-radius: 8px;
+  padding: 0.85rem;
+  text-align: center;
+}
+
+.metrica-titulo {
+  display: block;
+  font-size: 0.82rem;
+  color: var(--texto-secundario);
+}
+
+.metrica-valor {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 1.5rem;
+  color: #4ade80;
+}
+
+#visor-camara {
+  width: 100%;
+  min-height: 240px;
+  margin-top: 0.75rem;
+  background-color: #020617;
+  border: 2px solid var(--borde);
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+[hidden] {
+  display: none !important;
+}
