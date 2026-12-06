@@ -372,3 +372,151 @@ document.querySelectorAll('.tab-btn').forEach((boton) => {
 });
 
 cargarBandejaOutbox();
+
+// ---------------------------------------------------------------------------
+// Modulo 3: sincronizacion en segundo plano, respaldo online y estado en UI
+// ---------------------------------------------------------------------------
+
+function mostrarModoSync() {
+  const etiqueta = document.getElementById('modo-sync');
+  if (!etiqueta || !window.SyncClient) return;
+
+  etiqueta.textContent = SyncClient.USAR_RESPALDO
+    ? 'Modo: respaldo por evento online (sin SyncManager)'
+    : 'Modo: Background Sync API (evento sync)';
+}
+
+function actualizarEstadoSync(mensaje) {
+  const estado = document.getElementById('estado-sync');
+  if (!estado) return;
+
+  const tipo = mensaje && mensaje.tipo;
+  let texto = '';
+  let clase = '';
+
+  if (tipo === 'SYNC_INICIADO') {
+    texto = 'Sincronizando manifiestos pendientes...';
+    clase = 'activo';
+  } else if (tipo === 'SYNC_PROGRAMADO') {
+    texto = 'Background Sync registrado. Se enviará al recuperar conexión.';
+    clase = 'activo';
+  } else if (tipo === 'MANIFIESTO_SINCRONIZADO') {
+    texto = 'Manifiesto sincronizado: ' + mensaje.folioDonacion;
+    clase = 'exito';
+  } else if (tipo === 'MANIFIESTO_FALLIDO') {
+    texto = 'Falló el manifiesto ' + mensaje.folioDonacion + ' (' +
+      (mensaje.codigo || 'SYNC_FALLIDO') + '). Queda pendiente para reintento.';
+    clase = 'error';
+  } else if (tipo === 'SYNC_EN_ESPERA') {
+    texto = 'Sin conexión. Los manifiestos se enviarán automáticamente al reconectar.';
+    clase = 'activo';
+  } else if (tipo === 'SIN_PENDIENTES') {
+    texto = 'Sin manifiestos pendientes por sincronizar.';
+    clase = 'exito';
+  } else if (tipo === 'SYNC_RESUMEN' && mensaje.resumen) {
+    texto = 'Resumen: ' + mensaje.resumen.exitos + ' sincronizados, ' +
+      mensaje.resumen.fallos + ' pendientes de ' + mensaje.resumen.total + '.';
+    clase = mensaje.resumen.fallos > 0 ? 'error' : 'exito';
+  } else if (tipo === 'SYNC_FINALIZADO' && mensaje.resumen) {
+    texto = 'Sincronización finalizada: ' + mensaje.resumen.exitos +
+      ' de ' + mensaje.resumen.total + ' manifiestos.';
+    clase = mensaje.resumen.fallos > 0 ? 'error' : 'exito';
+  } else if (tipo === 'SYNC_ERROR' || tipo === 'SYNC_REGISTRO_FALLIDO') {
+    texto = 'Error de sincronización: ' + (mensaje.mensaje || 'No se pudo completar.');
+    clase = 'error';
+  } else {
+    return;
+  }
+
+  estado.textContent = texto;
+  estado.className = 'estado-sync' + (clase ? ' ' + clase : '');
+}
+
+document.addEventListener('sync-estado', (evento) => {
+  const mensaje = evento.detail || {};
+  actualizarEstadoSync(mensaje);
+
+  if (mensaje.tipo === 'MANIFIESTO_SINCRONIZADO' ||
+      mensaje.tipo === 'SYNC_RESUMEN' ||
+      mensaje.tipo === 'SYNC_FINALIZADO') {
+    cargarBandejaOutbox();
+  }
+});
+
+function configurarBotonSincronizar() {
+  const boton = document.getElementById('btn-sincronizar');
+  if (!boton || !window.SyncClient) return;
+
+  boton.addEventListener('click', () => {
+    boton.disabled = true;
+    actualizarEstadoSync({ tipo: 'SYNC_INICIADO' });
+
+    SyncClient.solicitarSincronizacion()
+      .catch((error) => {
+        console.error('[App] Error al solicitar sincronización:', error && error.codigo ? error.codigo : error);
+      })
+      .finally(() => {
+        boton.disabled = false;
+      });
+  });
+}
+
+function construirFechaIsoEnDias(dias) {
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() + dias);
+  return fecha.toISOString().slice(0, 10);
+}
+
+function configurarDemoPendiente() {
+  const boton = document.getElementById('btn-crear-pendiente-demo');
+  if (!boton) return;
+
+  let esDemo = false;
+  try {
+    esDemo = new URLSearchParams(window.location.search).has('demo');
+  } catch (error) {
+    esDemo = false;
+  }
+  if (!esDemo) return;
+  boton.hidden = false;
+
+  boton.addEventListener('click', () => {
+    if (!window.DBHelper) return;
+    boton.disabled = true;
+    let folioDemo = '';
+
+    DBHelper.crearManifiesto({ idSucursal: 'SUC-001', idRecolector: 'REC-01' })
+      .then((manifiesto) => {
+        folioDemo = manifiesto.folioDonacion;
+        return DBHelper.agregarLote(folioDemo, {
+          idCategoria: 'CAT-PAN',
+          descripcionProducto: 'Lote de prueba (demo Módulo 3)',
+          cantidadCajas: 2,
+          pesoBrutoKg: 12,
+          pesoMermaKg: 1,
+          pesoNetoAprovechableKg: 11,
+          fechaCaducidad: construirFechaIsoEnDias(5),
+          estadoSanitario: 'apto'
+        });
+      })
+      .then(() => DBHelper.cerrarManifiesto(folioDemo, {
+        observacionesRecoleccion: 'Manifiesto generado para probar la sincronización (demo Módulo 3).'
+      }))
+      .then(() => cargarBandejaOutbox())
+      .then(() => SyncClient.programarSiHayPendientes())
+      .catch((error) => {
+        console.error('[App] No se pudo crear el pendiente de prueba:', error && error.codigo ? error.codigo : error);
+      })
+      .finally(() => {
+        boton.disabled = false;
+      });
+  });
+}
+
+mostrarModoSync();
+configurarBotonSincronizar();
+configurarDemoPendiente();
+
+if (window.SyncClient && typeof SyncClient.programarSiHayPendientes === 'function') {
+  SyncClient.programarSiHayPendientes();
+}

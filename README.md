@@ -14,7 +14,7 @@ Aplicación Web Progresiva (PWA) **Offline-First** desarrollada 100% en JavaScri
 
 | Caché | Recurso | Estrategia | Control de Frescura / Cuota |
 | :--- | :--- | :--- | :--- |
-| `ba-static-v2` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v2` para que instalaciones previas reciban `db-helper.js`. |
+| `ba-static-v3` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v3` para que instalaciones previas reciban `sync-core.js` y `sync-client.js`. |
 | `ba-catalogos-v1` | Catálogos (`cadenas-comerciales`, `recolectores`, `categorias-producto`) | **Cache First con TTL** | Cabecera personalizada `x-sw-timestamp` con vigencia de **24 horas** y respaldo offline si falla la red. |
 | `ba-manifiestos-v1` | Historial consolidado de manifiestos | **Network First con Fallback a Caché** | Cuota dinámica limitada a **30 manifiestos** con expulsión **FIFO**. |
 
@@ -109,9 +109,69 @@ DBHelper.obtenerPendientes().then(function (pendientes) {
 });
 ```
 
-El integrante 3 envía ese folio con el mecanismo HTTP que defina el equipo. `marcarManifiestoSincronizado(folio)` se llama únicamente después de una respuesta remota satisfactoria. Si el envío falla, no se llama: el manifiesto sigue `pendiente`. El helper no hace `fetch` ni Background Sync. El integrante 4 calcula pesos y estado sanitario antes de `agregarLote`, valida sus reglas antes de `cerrarManifiesto` y consulta `obtenerBitacoraAcopio()`. Los botones de GPS, cámara, semáforo y cierre siguen sin esas reglas.
+El envío HTTP y la sincronización viven en el Módulo 3 (`sync-core.js`, `sync-client.js` y `sw.js`), no en el helper. `marcarManifiestoSincronizado(folio)` se llama únicamente después de una respuesta remota satisfactoria. Si el envío falla, no se llama: el manifiesto sigue `pendiente`. El integrante 4 calcula pesos y estado sanitario antes de `agregarLote`, valida sus reglas antes de `cerrarManifiesto` y consulta `obtenerBitacoraAcopio()`. Los botones de GPS, cámara, semáforo y cierre siguen sin esas reglas.
 
 Validación local en Chrome de escritorio, con perfil aislado: esquema de los cuatro almacenes, catálogos, borradores, transiciones, atomicidad entre outbox y bitácora, concurrencia en dos contextos, apertura bloqueada y recuperación con el servidor apagado. No se probó en Android ni en iPhone, ni se llenó el disco para provocar `QuotaExceededError`. La confirmación ejercitada fue la llamada local al helper, no un envío HTTP.
+
+## Sincronización en segundo plano (Módulo 3)
+
+El núcleo compartido `sync-core.js` se carga tanto en la página como en el Service Worker (sin `window`, sin DOM y sin `async/await`):
+
+- `SyncCore.SYNC_TAG = 'sync-outbox'`.
+- `SyncCore.SYNC_ENDPOINT = 'https://jsonplaceholder.typicode.com/posts'` (API REST simulada; CORS y `POST` disponibles sobre HTTPS, apta para GitHub Pages).
+- `SyncCore.enviarManifiesto(manifiesto)` serializa el manifiesto a JSON, hace `fetch` con `POST`, exige `response.ok` y aplica un timeout de 20 s con `AbortController`. El folio también viaja en la cabecera `X-Folio-Donacion` para permitir idempotencia en un API propio.
+- `SyncCore.procesarOutbox({ notificar })` obtiene `DBHelper.obtenerPendientes()`, envía un manifiesto a la vez con `reduce` + promesas y solo entonces llama `DBHelper.marcarManifiestoSincronizado(folio)` (transacción atómica outbox + bitácora).
+
+### Ruta Chromium: Background Sync API
+
+- `sync-client.js` detecta `'SyncManager' in window` y registra la etiqueta con `navigator.serviceWorker.ready.then((registro) => registro.sync.register('sync-outbox'))`.
+- `sw.js` importa `./db-helper.js` y `./sync-core.js` mediante `importScripts(...)` y atiende `self.addEventListener('sync', ...)`; `event.waitUntil(...)` mantiene vivo el worker hasta terminar.
+- El worker notifica a las pestañas con `self.clients.matchAll({ type: 'window', includeUncontrolled: true })` y `client.postMessage(...)`.
+
+### Ruta Safari/iOS: respaldo controlado con `online`
+
+- Si `'SyncManager' in window` es falso, **no** se registra la etiqueta `sync`; en su lugar se escucha `window.addEventListener('online', ...)` y se procesa el outbox desde la página reutilizando el mismo `SyncCore.procesarOutbox`.
+- Ambas rutas son mutuamente excluyentes por navegador, lo que evita la condición de carrera entre `sync` y `online`. Además, una bandera `respaldoEnCurso` serializa ejecuciones del respaldo y `marcarManifiestoSincronizado` es idempotente, por lo que un doble disparo no duplica la bitácora.
+- Si estás sin conexión, el respaldo no intenta el envío: avisa `SYNC_EN_ESPERA` y espera el evento `online`.
+
+### Contrato de mensajes hacia la interfaz
+
+El Service Worker envía objetos por `postMessage`; `sync-client.js` los reemite como `CustomEvent('sync-estado')` en `document` y `app.js` actualiza `#estado-sync`.
+
+| `tipo` | Significado |
+| :--- | :--- |
+| `SYNC_INICIADO` | Comienza el procesamiento del outbox. |
+| `SYNC_PROGRAMADO` | La etiqueta `sync-outbox` quedó registrada (Chromium). |
+| `SYNC_EN_ESPERA` | Sin conexión; se enviará al reconectar (Safari/iOS). |
+| `MANIFIESTO_SINCRONIZADO` | Un folio se envió y marcó `sincronizado` (`idempotente` opcional). |
+| `MANIFIESTO_FALLIDO` | Un folio no se pudo enviar y sigue `pendiente` (`codigo`, `mensaje`). |
+| `SYNC_RESUMEN` | Totales de la pasada (`total`, `exitos`, `fallos`). |
+| `SYNC_FINALIZADO` | Cierre del respaldo online. |
+| `SIN_PENDIENTES` | No había manifiestos `pendiente`. |
+| `SYNC_ERROR` / `SYNC_REGISTRO_FALLIDO` | Falla de sincronización o de registro. |
+
+### Reintentos e idempotencia
+
+- Solo se marca `sincronizado` después de una respuesta remota satisfactoria.
+- Si algún manifiesto falla, permanece `pendiente` y `procesarOutbox` rechaza con `SYNC_PARCIAL`, de modo que el navegador reintente la etiqueta `sync`. Los folios ya sincronizados no se reenvían en la siguiente pasada.
+- La entrega es **al menos una vez**: un API propio debe deduplicar por `folioDonacion` (también enviado en `X-Folio-Donacion`).
+
+### Prueba local
+
+```bash
+python3 -m http.server 8080
+# http://localhost:8080/?demo=1                 -> muestra "Crear pendiente de prueba"
+# http://localhost:8080/?demo=1&forzar-respaldo=1 -> simula Safari/iOS en escritorio
+```
+
+1. Crear un pendiente con el botón demo (o cerrar un manifiesto desde el Módulo 4).
+2. En DevTools, poner la red en *Offline*; el manifiesto queda `pendiente`.
+3. Volver a *Online*. En Chromium el evento `sync` del Service Worker lo envía; con `?forzar-respaldo=1` lo envía el evento `online`.
+4. Verificar en `Application → IndexedDB → banco-alimentos-db` que el manifiesto pasó a `sincronizado` y que `bitacora_acopio` recibió el registro.
+
+### Fuera de alcance de este módulo
+
+`geo-helper.js`, `camera-helper.js` y las reglas/cálculos del Módulo 4 quedan pendientes; el botón "Crear pendiente de prueba" es temporal y solo aparece con `?demo=1`.
 
 ## Reglas Sanitarias y de Negocio
 
