@@ -14,16 +14,104 @@ Aplicación Web Progresiva (PWA) **Offline-First** desarrollada 100% en JavaScri
 
 | Caché | Recurso | Estrategia | Control de Frescura / Cuota |
 | :--- | :--- | :--- | :--- |
-| `ba-static-v1` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. |
+| `ba-static-v2` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v2` para que instalaciones previas reciban `db-helper.js`. |
 | `ba-catalogos-v1` | Catálogos (`cadenas-comerciales`, `recolectores`, `categorias-producto`) | **Cache First con TTL** | Cabecera personalizada `x-sw-timestamp` con vigencia de **24 horas** y respaldo offline si falla la red. |
 | `ba-manifiestos-v1` | Historial consolidado de manifiestos | **Network First con Fallback a Caché** | Cuota dinámica limitada a **30 manifiestos** con expulsión **FIFO**. |
 
-## Esquema de Object Stores (`IndexedDB`)
+## Persistencia local (`db-helper.js`)
 
-- `cadenas_tiendas` *(por documentar – Integrante 2)*
-- `categorias_alimento` *(por documentar – Integrante 2)*
-- `outbox_donaciones` *(por documentar – Integrante 2)*
-- `bitacora_acopio` *(por documentar – Integrante 2)*
+Base: `banco-alimentos-db`, versión `1`. El mini-wrapper vive en el namespace `DBHelper`, usa `globalThis` y puede cargarse desde la página o desde un Service Worker con `importScripts('./db-helper.js')`. No usa `window`, DOM, red, cámara ni geolocalización.
+
+Las escrituras resuelven su promesa en `tx.oncomplete`. Una solicitud `put()` o `add()` exitosa no confirma la operación por sí sola. Lectura y modificación de un manifiesto ocurren en la misma transacción `readwrite`.
+
+| Object Store | KeyPath | Índice | Contenido |
+| :--- | :--- | :--- | :--- |
+| `cadenas_tiendas` | `idSucursal` | — | Catálogo de `data/cadenas-comerciales.json`. |
+| `categorias_alimento` | `idCategoria` | — | Catálogo de `data/categorias-producto.json`. |
+| `outbox_donaciones` | `folioDonacion` | `estatusSync` (no único) | Manifiesto completo, con sus lotes dentro del arreglo `lotes`. |
+| `bitacora_acopio` | `folioDonacion` | — | Copia consolidada al sincronizar, sin la fotografía Base64. |
+
+`estatusSync` es la propiedad canónica del manifiesto. Estados: `en_carga` → `pendiente` → `sincronizado`. No hay marcha atrás. Un borrador admite lotes, evidencia y observaciones. `pendiente` queda cerrado para el integrante 3. `sincronizado` queda inmutable para las operaciones públicas del helper. Esa protección no impide que DevTools u otro código del mismo origen escriba directo en IndexedDB.
+
+Campos propuestos, pendientes de coordinar con los integrantes 3 y 4: `folioFisicoAnden`, `justificacionUbicacion` y `confirmacionCadenaFrio`. La bitácora guarda `folioDonacion`, `idSucursal`, `idRecolector`, `timestampCierre`, `timestampSincronizacion` y `lotes` (con pesos y estado sanitario ya calculados). La evidencia permanece solo en el manifiesto. Esta atomicidad es local: no garantiza un procesamiento remoto exactamente una vez.
+
+`marcarManifiestoSincronizado(folio)` usa una sola transacción sobre `outbox_donaciones` y `bitacora_acopio`. Si cualquiera de las dos escrituras falla, no se confirma ninguna. Una segunda llamada con bitácora consistente es idempotente y conserva `timestampSincronizacion`. Una diferencia entre ambos almacenes se informa con `INCONSISTENCIA_BITACORA` y no se repara en silencio.
+
+Los recolectores siguen en Cache API. Si la red y la caché no entregan cadenas o categorías, la interfaz usa la copia de IndexedDB. Un fallo de IndexedDB no oculta un catálogo que sí llegó por red o caché. El cierre con cero lotes está permitido.
+
+### Contrato público
+
+| Método | Promesa | Estados | Errores frecuentes |
+| :--- | :--- | :--- | :--- |
+| `abrirDB()` | `IDBDatabase` | — | `DB_NO_DISPONIBLE`, `DB_BLOQUEADA` |
+| `guardarCadenasTiendas(cadenas)` | arreglo guardado | — | `REGISTRO_INVALIDO` |
+| `obtenerCadenasTiendas()` | arreglo | — | error de lectura |
+| `obtenerCadenaTienda(idSucursal)` | registro o `null` | — | `REGISTRO_INVALIDO` |
+| `guardarCategoriasAlimento(categorias)` | arreglo guardado | — | `REGISTRO_INVALIDO` |
+| `obtenerCategoriasAlimento()` | arreglo | — | error de lectura |
+| `obtenerCategoriaAlimento(idCategoria)` | registro o `null` | — | `REGISTRO_INVALIDO` |
+| `crearManifiesto(datos)` | manifiesto `en_carga` | crea `en_carga` | `FOLIO_DUPLICADO`, `REGISTRO_INVALIDO` |
+| `actualizarBorrador(folio, cambios)` | manifiesto | solo `en_carga` | `ESTADO_INVALIDO`, `PROPIEDAD_NO_PERMITIDA` |
+| `agregarLote(folio, lote)` | manifiesto | solo `en_carga` | `LOTE_DUPLICADO`, `ESTADO_INVALIDO` |
+| `actualizarLote(folio, idLote, cambios)` | manifiesto | solo `en_carga` | `LOTE_NO_ENCONTRADO`, `ESTADO_INVALIDO` |
+| `eliminarLote(folio, idLote)` | manifiesto | solo `en_carga` | `LOTE_NO_ENCONTRADO`, `ESTADO_INVALIDO` |
+| `cerrarManifiesto(folio, datosCierre)` | manifiesto `pendiente` | `en_carga` → `pendiente` | `ESTADO_INVALIDO`, `PROPIEDAD_NO_PERMITIDA` |
+| `obtenerManifiesto(folio)` | manifiesto o `null` | todos | `REGISTRO_INVALIDO` |
+| `obtenerManifiestos()` | arreglo | todos | error de lectura |
+| `obtenerManifiestosPorEstado(estatus)` | arreglo | estado indicado | `ESTADO_INVALIDO` |
+| `obtenerBorradores()` / `obtenerPendientes()` / `obtenerSincronizados()` | arreglo filtrado por índice | `en_carga`, `pendiente` o `sincronizado` | error de lectura |
+| `marcarManifiestoSincronizado(folio)` | `{ idempotente, manifiesto, registro }` | `pendiente` → `sincronizado` | `ESTADO_INVALIDO`, `INCONSISTENCIA_BITACORA` |
+| `obtenerBitacoraAcopio()` | arreglo | — | error de lectura |
+| `obtenerRegistroAcopio(folio)` | registro o `null` | — | `REGISTRO_INVALIDO` |
+
+`CUOTA_EXCEDIDA` puede aparecer en cualquier escritura. El helper no borra pendientes para liberar espacio.
+
+```javascript
+DBHelper.crearManifiesto({ idSucursal: 'SUC-001', idRecolector: 'REC-01' })
+  .then(function (manifiesto) {
+    return DBHelper.agregarLote(manifiesto.folioDonacion, {
+      idLote: 'LOT-01',
+      idCategoria: 'CAT-LAC',
+      descripcionProducto: 'Yogurt natural',
+      cantidadCajas: 4,
+      pesoBrutoKg: 32,
+      pesoMermaKg: 2,
+      pesoNetoAprovechableKg: 30,
+      fechaCaducidad: '2026-12-08',
+      estadoSanitario: 'consumo_inmediato'
+    });
+  })
+  .then(function (manifiesto) {
+    return DBHelper.actualizarBorrador(manifiesto.folioDonacion, {
+      evidenciaFotoBase64: fotoYaComprimida,
+      coordenadasAnden: { lat: 18.9211, lng: -99.2345, precisionMetros: 18 },
+      validacionUbicacion: 'en_anden'
+    });
+  })
+  .then(function (manifiesto) {
+    return DBHelper.cerrarManifiesto(manifiesto.folioDonacion, {
+      observacionesRecoleccion: 'Sin donación adicional.'
+    });
+  })
+  .then(function (manifiesto) {
+    return DBHelper.obtenerManifiesto(manifiesto.folioDonacion);
+  });
+```
+
+`obtenerPendientes()` devuelve solo manifiestos `pendiente`. Si el arreglo está vacío, no se usa `pendientes[0]`.
+
+```javascript
+DBHelper.obtenerPendientes().then(function (pendientes) {
+  if (!pendientes.length) {
+    return;
+  }
+  return pendientes[0].folioDonacion;
+});
+```
+
+El integrante 3 envía ese folio con el mecanismo HTTP que defina el equipo. `marcarManifiestoSincronizado(folio)` se llama únicamente después de una respuesta remota satisfactoria. Si el envío falla, no se llama: el manifiesto sigue `pendiente`. El helper no hace `fetch` ni Background Sync. El integrante 4 calcula pesos y estado sanitario antes de `agregarLote`, valida sus reglas antes de `cerrarManifiesto` y consulta `obtenerBitacoraAcopio()`. Los botones de GPS, cámara, semáforo y cierre siguen sin esas reglas.
+
+Validación local en Chrome de escritorio, con perfil aislado: esquema de los cuatro almacenes, catálogos, borradores, transiciones, atomicidad entre outbox y bitácora, concurrencia en dos contextos, apertura bloqueada y recuperación con el servidor apagado. No se probó en Android ni en iPhone, ni se llenó el disco para provocar `QuotaExceededError`. La confirmación ejercitada fue la llamada local al helper, no un envío HTTP.
 
 ## Reglas Sanitarias y de Negocio
 

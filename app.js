@@ -102,38 +102,137 @@ function obtenerJsonConMeta(url) {
     });
 }
 
+function procedenciaLectura(resultado) {
+  return resultado.desdeCacheTTL ? 'cache' : 'red';
+}
+
+function persistirSiHayHelper(guardar, datos, procedencia) {
+  if (typeof guardar !== 'function') {
+    return Promise.resolve({ ok: true, datos: datos, procedencia: procedencia });
+  }
+
+  return guardar(datos)
+    .then(() => ({ ok: true, datos: datos, procedencia: procedencia }))
+    .catch((error) => {
+      console.error('[App] No se pudo persistir el catálogo:', error && error.codigo ? error.codigo : error);
+      return { ok: true, datos: datos, procedencia: procedencia };
+    });
+}
+
+function cargarCadenasConRespaldo() {
+  return obtenerJsonConMeta('./data/cadenas-comerciales.json')
+    .then((resultado) => persistirSiHayHelper(
+      DBHelper.guardarCadenasTiendas,
+      resultado.datos,
+      procedenciaLectura(resultado)
+    ))
+    .catch(() => DBHelper.obtenerCadenasTiendas()
+      .then((datos) => {
+        if (!datos || !datos.length) {
+          return { ok: false, datos: [], procedencia: 'ninguna' };
+        }
+        return { ok: true, datos: datos, procedencia: 'indexeddb' };
+      })
+      .catch(() => ({ ok: false, datos: [], procedencia: 'ninguna' })));
+}
+
+function cargarCategoriasConRespaldo() {
+  return obtenerJsonConMeta('./data/categorias-producto.json')
+    .then((resultado) => persistirSiHayHelper(
+      DBHelper.guardarCategoriasAlimento,
+      resultado.datos,
+      procedenciaLectura(resultado)
+    ))
+    .catch(() => DBHelper.obtenerCategoriasAlimento()
+      .then((datos) => {
+        if (!datos || !datos.length) {
+          return { ok: false, datos: [], procedencia: 'ninguna' };
+        }
+        return { ok: true, datos: datos, procedencia: 'indexeddb' };
+      })
+      .catch(() => ({ ok: false, datos: [], procedencia: 'ninguna' })));
+}
+
+function cargarRecolectores() {
+  return obtenerJsonConMeta('./data/recolectores.json')
+    .then((resultado) => ({
+      ok: true,
+      datos: resultado.datos,
+      procedencia: procedenciaLectura(resultado)
+    }))
+    .catch(() => ({ ok: false, datos: [], procedencia: 'ninguna' }));
+}
+
+function textoProcedencia(procedencia) {
+  if (procedencia === 'red') return 'red';
+  if (procedencia === 'cache') return 'Cache API (TTL 24h)';
+  if (procedencia === 'indexeddb') return 'IndexedDB';
+  return 'no disponible';
+}
+
+function describirFuenteCatalogos(cadenas, categorias) {
+  if (!cadenas.ok && !categorias.ok) {
+    return 'Catálogos no disponibles offline';
+  }
+  if (cadenas.ok && categorias.ok && cadenas.procedencia === categorias.procedencia) {
+    if (cadenas.procedencia === 'red') return 'Catálogos: descargados de red';
+    if (cadenas.procedencia === 'cache') return 'Catálogos: desde Cache API (TTL 24h)';
+    if (cadenas.procedencia === 'indexeddb') return 'Catálogos: desde IndexedDB';
+  }
+  return 'Sucursales: ' + textoProcedencia(cadenas.procedencia) +
+    ' · Categorías: ' + textoProcedencia(categorias.procedencia);
+}
+
 function cargarCatalogosIniciales() {
   return Promise.all([
-    obtenerJsonConMeta('./data/cadenas-comerciales.json'),
-    obtenerJsonConMeta('./data/recolectores.json'),
-    obtenerJsonConMeta('./data/categorias-producto.json')
+    cargarCadenasConRespaldo(),
+    cargarRecolectores(),
+    cargarCategoriasConRespaldo()
   ])
     .then((resultados) => {
-      const cadenas = resultados[0].datos;
-      const recolectores = resultados[1].datos;
-      const categorias = resultados[2].datos;
-      const usoCache = resultados[0].desdeCacheTTL;
+      const cadenas = resultados[0];
+      const recolectores = resultados[1];
+      const categorias = resultados[2];
 
-      poblarSelectSucursales(cadenas);
-      poblarSelectRecolectores(recolectores);
-      poblarSelectCategorias(categorias);
+      if (cadenas.ok) {
+        poblarSelectSucursales(cadenas.datos);
+      } else {
+        const selectSucursal = document.getElementById('select-sucursal');
+        if (selectSucursal) {
+          selectSucursal.innerHTML = '<option value="">Sucursales no disponibles</option>';
+        }
+      }
+      if (recolectores.ok) {
+        poblarSelectRecolectores(recolectores.datos);
+      } else {
+        const selectRecolector = document.getElementById('select-recolector');
+        if (selectRecolector) {
+          selectRecolector.innerHTML = '<option value="">Recolectores no disponibles</option>';
+        }
+      }
+      if (categorias.ok) {
+        poblarSelectCategorias(categorias.datos);
+      } else {
+        const selectCategoria = document.getElementById('select-categoria');
+        if (selectCategoria) {
+          selectCategoria.innerHTML = '<option value="">Categorías no disponibles</option>';
+        }
+      }
 
       const etiquetaFuente = document.getElementById('fuente-catalogos');
       if (etiquetaFuente) {
-        etiquetaFuente.textContent = usoCache
-          ? 'Catálogos: desde Cache API (TTL 24h)'
-          : 'Catálogos: descargados de red';
+        etiquetaFuente.textContent = describirFuenteCatalogos(cadenas, categorias);
       }
 
       const mSuc = document.getElementById('metrica-sucursales');
       const mCat = document.getElementById('metrica-categorias');
-      if (mSuc) mSuc.textContent = cadenas.length;
-      if (mCat) mCat.textContent = categorias.length;
+      if (mSuc && cadenas.ok) mSuc.textContent = cadenas.datos.length;
+      if (mCat && categorias.ok) mCat.textContent = categorias.datos.length;
     })
     .catch((error) => {
       console.error('[App] Error cargando catálogos:', error);
       const etiquetaFuente = document.getElementById('fuente-catalogos');
-      if (etiquetaFuente) {
+      if (etiquetaFuente && etiquetaFuente.textContent === 'Catálogos: cargando...') {
         etiquetaFuente.textContent = 'Catálogos no disponibles offline';
       }
     });
@@ -216,4 +315,60 @@ inicializarNavegacion();
 cargarCatalogosIniciales();
 cargarHistorialManifiestos();
 
-document.getElementById('btn-recargar-historial').addEventListener('click', cargarHistorialManifiestos);
+function renderizarOutbox(manifiestos) {
+  const lista = document.getElementById('lista-outbox');
+  if (!lista) return;
+
+  lista.innerHTML = '';
+  if (!manifiestos || !manifiestos.length) {
+    const vacio = document.createElement('li');
+    vacio.className = 'item-vacio';
+    vacio.textContent = 'Sin manifiestos pendientes en IndexedDB.';
+    lista.appendChild(vacio);
+    return;
+  }
+
+  manifiestos.forEach((manifiesto) => {
+    const item = document.createElement('li');
+    const cantidadLotes = manifiesto.lotes ? manifiesto.lotes.length : 0;
+    item.textContent = manifiesto.folioDonacion +
+      ' | Sucursal: ' + manifiesto.idSucursal +
+      ' | Lotes: ' + cantidadLotes +
+      ' | Estado: ' + manifiesto.estatusSync;
+    lista.appendChild(item);
+  });
+}
+
+function cargarBandejaOutbox() {
+  if (!window.DBHelper || typeof DBHelper.obtenerPendientes !== 'function') {
+    return Promise.resolve();
+  }
+
+  return DBHelper.obtenerPendientes()
+    .then(renderizarOutbox)
+    .catch((error) => {
+      console.error('[App] No se pudo consultar la bandeja local:', error && error.codigo ? error.codigo : error);
+      const lista = document.getElementById('lista-outbox');
+      if (!lista) return;
+      lista.innerHTML = '';
+      const item = document.createElement('li');
+      item.className = 'item-vacio';
+      item.textContent = 'No se pudo consultar la bandeja local.';
+      lista.appendChild(item);
+    });
+}
+
+document.getElementById('btn-recargar-historial').addEventListener('click', () => {
+  cargarHistorialManifiestos();
+  cargarBandejaOutbox();
+});
+
+document.querySelectorAll('.tab-btn').forEach((boton) => {
+  boton.addEventListener('click', () => {
+    if (boton.getAttribute('data-vista') === 'vista-historial') {
+      cargarBandejaOutbox();
+    }
+  });
+});
+
+cargarBandejaOutbox();
