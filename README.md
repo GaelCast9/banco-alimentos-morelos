@@ -109,7 +109,7 @@ DBHelper.obtenerPendientes().then(function (pendientes) {
 });
 ```
 
-El envío HTTP y la sincronización viven en el Módulo 3 (`sync-core.js`, `sync-client.js` y `sw.js`), no en el helper. `marcarManifiestoSincronizado(folio)` se llama únicamente después de una respuesta remota satisfactoria. Si el envío falla, no se llama: el manifiesto sigue `pendiente`. El integrante 4 calcula pesos y estado sanitario antes de `agregarLote`, valida sus reglas antes de `cerrarManifiesto` y consulta `obtenerBitacoraAcopio()`. Los botones de GPS, cámara, semáforo y cierre siguen sin esas reglas.
+El envío HTTP y la sincronización viven en el Módulo 3 (`sync-core.js`, `sync-client.js` y `sw.js`), no en el helper. `marcarManifiestoSincronizado(folio)` se llama únicamente después de una respuesta remota satisfactoria. Si el envío falla, no se llama: el manifiesto sigue `pendiente`. El integrante 4 calcula pesos y estado sanitario antes de `agregarLote`, valida sus reglas antes de `cerrarManifiesto` y consulta `obtenerBitacoraAcopio()`. La geolocalización y la cámara ya aplican RN-01, RN-05 y RN-06 desde `geo-helper.js` y `camera-helper.js`; el semáforo sanitario, los pesos, la cadena de frío y el cierre siguen pendientes del Módulo 4.
 
 Validación local en Chrome de escritorio, con perfil aislado: esquema de los cuatro almacenes, catálogos, borradores, transiciones, atomicidad entre outbox y bitácora, concurrencia en dos contextos, apertura bloqueada y recuperación con el servidor apagado. No se probó en Android ni en iPhone, ni se llenó el disco para provocar `QuotaExceededError`. La confirmación ejercitada fue la llamada local al helper, no un envío HTTP.
 
@@ -171,7 +171,61 @@ python3 -m http.server 8080
 
 ### Fuera de alcance de este módulo
 
-`geo-helper.js`, `camera-helper.js` y las reglas/cálculos del Módulo 4 quedan pendientes; el botón "Crear pendiente de prueba" es temporal y solo aparece con `?demo=1`.
+Las reglas sanitarias, los cálculos de peso, la cadena de frío, el cierre y el tablero del Módulo 4 quedan pendientes. El botón "Crear pendiente de prueba" es temporal y solo aparece con `?demo=1`.
+
+## Geolocalización y cámara (Módulo 3)
+
+Los dos helpers son independientes del DOM y de la sincronización. Se cargan antes de `app.js` y ya forman parte del App Shell precacheado.
+
+### Pre-permisos éticos
+
+- La ubicación y la cámara **no se solicitan al cargar la app**.
+- El primer toque en "Validar Llegada por GPS" o "Solicitar Acceso a Cámara" solo consulta la Permissions API y muestra una tarjeta explicativa.
+- La API nativa se invoca únicamente cuando el usuario confirma en "Aceptar y Validar GPS" o "Aceptar y Encender Cámara".
+- Si el permiso está bloqueado, la interfaz no insiste: muestra el Plan B manual o las instrucciones para reactivarlo en el navegador.
+
+### `geo-helper.js`
+
+- `obtenerUbicacionActual(opciones)` envuelve `navigator.geolocation.getCurrentPosition()` en una promesa, normaliza la respuesta a `{ latitud, longitud, precisionMetros, timestamp }` y traduce los códigos nativos a errores con `codigo` (`GEO_PERMISO_DENEGADO`, `GEO_POSICION_NO_DISPONIBLE`, `GEO_TIMEOUT`).
+- `consultarEstadoPermisoGeo()` devuelve `granted`, `prompt` o `denied` y cae a `prompt` si la Permissions API no está disponible.
+- `calcularDistanciaMetros()` usa la fórmula de Haversine sobre un radio terrestre de 6,371 km.
+- `validarLlegadaAnden(sucursal)` aplica RN-01:
+  - precisión válida: `accuracy <= 50 m`;
+  - distancia mayor a 150 m: `fuera_rango` y `requiereJustificacion: true`;
+  - precisión insuficiente, timeout o permiso denegado: `manual_anden` con `requierePlanB: true`.
+- `validarPlanB(folio)` exige un folio físico no vacío y devuelve `manual_anden`.
+- `validarJustificacion(texto)` exige al menos 10 caracteres para el caso `fuera_rango`.
+- `describirPrecision()` muestra "Precisión GPS Alta" por debajo de 30 m y "Ubicación Aproximada (Wi-Fi / IP)" en caso contrario.
+
+### `camera-helper.js`
+
+- `iniciarCamara(modo, videoEl)` detiene cualquier stream anterior antes de llamar a `getUserMedia()` (necesario en iOS para alternar lentes), solicita `facingMode` trasero por defecto y no pide audio.
+- `alternarCamara(videoEl)` invierte entre `environment` y `user`.
+- `capturarYComprimir(videoEl, canvasEl)` dibuja el frame en el canvas, limita el ancho a 800 px, exporta JPEG con calidad 0.7 y devuelve `{ dataUrl, ancho, alto, bytesAproximados }`.
+- `capturarEvidencia()` ejecuta la captura y llama inmediatamente a `detenerCamara()`; la cámara no queda encendida después de guardar.
+- `detenerCamara(videoEl)` ejecuta `track.stop()` en todas las pistas y limpia `video.srcObject`.
+- Los errores se clasifican como `CAMARA_PERMISO_DENEGADO`, `CAMARA_NO_DETECTADA`, `CAMARA_EN_USO`, `CAMARA_RESTRICCION`, `CAMARA_SIN_IMAGEN` o `CAMARA_CAPTURA_FALLIDA`.
+
+### Integración con el borrador
+
+`app.js` mantiene un borrador `en_carga` mínimo:
+
+1. Al validar GPS o capturar la primera evidencia se crea un manifiesto con la sucursal y el recolector seleccionados.
+2. La validación de ubicación se guarda en `coordenadasAnden`, `validacionUbicacion`, `folioFisicoAnden` y `justificacionUbicacion`.
+3. La evidencia comprimida se guarda en `evidenciaFotoBase64`.
+4. Al recargar la página se recupera el borrador `en_carga` más reciente y se restauran la evidencia, la justificación o el Plan B visibles.
+5. El cierre, el cambio a `pendiente` y las reglas del Módulo 4 quedan fuera de este bloque.
+
+Para el Módulo 4, el contrato es: leer `validacionUbicacion` y `evidenciaFotoBase64` del manifiesto antes de cerrar; si `validacionUbicacion === 'fuera_rango'`, exigir `justificacionUbicacion`; si es `manual_anden`, exigir `folioFisicoAnden`.
+
+### Pruebas sugeridas
+
+1. En Chrome DevTools, simular una ubicación en `18.9211, -99.2345` y validar `en_anden`.
+2. Simular una ubicación a más de 150 m y comprobar que aparece la justificación.
+3. Bloquear el permiso de ubicación y comprobar el Plan B con folio.
+4. Bloquear el permiso de cámara y verificar el mensaje sin bloqueo de la app.
+5. Capturar una foto y confirmar en `Application → IndexedDB` que `evidenciaFotoBase64` empieza con `data:image/jpeg` y que la cámara se apagó.
+6. Repetir el flujo en Modo Avión y comprobar que el borrador persiste y que la sincronización queda pendiente.
 
 ## Reglas Sanitarias y de Negocio
 

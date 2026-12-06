@@ -51,6 +51,8 @@
           <span id="fuente-catalogos" class="etiqueta-meta">Catálogos: cargando...</span>
         </div>
 
+        <p id="estado-borrador" class="etiqueta-meta">Borrador: sin iniciar</p>
+
         <label class="campo">
           <span>Sucursal / Cadena Comercial</span>
           <select id="select-sucursal">
@@ -65,7 +67,7 @@
           </select>
         </label>
 
-        <p id="estado-gps" class="estado-texto">Ubicación sin validar.</p>
+        <p id="estado-gps" class="estado-texto" aria-live="polite">Ubicación sin validar.</p>
         <div class="controles">
           <button id="btn-preparar-gps" class="btn btn-primario" type="button">Validar Llegada por GPS</button>
         </div>
@@ -81,6 +83,15 @@
             <span>Folio físico de acceso a proveedores (Plan B)</span>
             <input id="input-folio-anden" type="text" placeholder="Ej. PROV-2026-0451">
           </label>
+          <button id="btn-guardar-plan-b" class="btn btn-exito" type="button">Guardar folio del Plan B</button>
+        </div>
+
+        <div id="bloque-justificacion-gps" class="subcard aviso-alerta" hidden>
+          <label class="campo">
+            <span>Justificación de ubicación fuera de rango</span>
+            <textarea id="input-justificacion-ubicacion" rows="2" placeholder="Explica por qué la unidad está a más de 150 m del andén (mínimo 10 caracteres)."></textarea>
+          </label>
+          <button id="btn-guardar-justificacion" class="btn btn-exito" type="button">Guardar justificación</button>
         </div>
       </article>
 
@@ -140,23 +151,25 @@
 
       <article class="card">
         <h2>3. Evidencia Fotográfica</h2>
-        <p id="estado-camara" class="estado-texto">Cámara inactiva.</p>
+        <p id="estado-camara" class="estado-texto" aria-live="polite">Cámara inactiva.</p>
 
         <div class="controles">
           <button id="btn-preparar-camara" class="btn btn-primario" type="button">Solicitar Acceso a Cámara</button>
           <button id="btn-capturar-foto" class="btn btn-exito" type="button" hidden>Capturar Evidencia</button>
+          <button id="btn-alternar-camara" class="btn btn-secundario" type="button" hidden>Cambiar Cámara</button>
           <button id="btn-apagar-camara" class="btn btn-peligro" type="button" hidden>Apagar Cámara</button>
         </div>
 
         <div id="aviso-permiso-camara" class="subcard aviso-permiso" hidden>
           <h3>Aviso de Privacidad y Uso de Cámara</h3>
-          <p>La cámara se utiliza únicamente para documentar mermas mayores al 15% o entregas sin donación. La imagen se comprime localmente a 800 px.</p>
+          <p>La cámara se utiliza únicamente para documentar mermas mayores al 15% o entregas sin donación. La imagen se comprime localmente a un ancho máximo de 800 px en JPEG (calidad 0.7) y la cámara se apaga automáticamente después de capturar.</p>
           <button id="btn-confirmar-camara" class="btn btn-exito" type="button">Aceptar y Encender Cámara</button>
         </div>
 
         <!-- Visor compatible con iOS (playsinline) y canvas para compresion -->
         <video id="visor-camara" autoplay playsinline muted hidden></video>
         <canvas id="canvas-compresion" hidden></canvas>
+        <img id="preview-evidencia" class="preview-evidencia" alt="Evidencia fotográfica capturada" hidden>
       </article>
 
       <article class="card">

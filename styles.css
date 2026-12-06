@@ -291,6 +291,27 @@ button:focus-visible {
   color: #fde047;
 }
 
+.estado-texto.exito {
+  color: #4ade80;
+}
+
+.estado-texto.alerta {
+  color: #fbbf24;
+}
+
+.estado-texto.error {
+  color: #f87171;
+}
+
+.preview-evidencia {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin-top: 0.75rem;
+  border: 2px solid var(--borde);
+  border-radius: 8px;
+}
+
 /* Estado de sincronizacion del outbox */
 .estado-sync {
   margin: 0 0 0.5rem;
