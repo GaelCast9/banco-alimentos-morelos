@@ -1,5 +1,8 @@
+// Modulos compartidos con la pagina (DBHelper y nucleo de sincronizacion)
+importScripts('./db-helper.js', './sync-core.js');
+
 // Configuracion de caches, TTL (24h) y limite FIFO (30)
-const CACHE_STATIC = 'ba-static-v2';
+const CACHE_STATIC = 'ba-static-v3';
 const CACHE_CATALOGOS = 'ba-catalogos-v1';
 const CACHE_MANIFIESTOS = 'ba-manifiestos-v1';
 
@@ -20,6 +23,8 @@ const APP_SHELL_FILES = [
   './manifest.json',
   './app.js',
   './db-helper.js',
+  './sync-core.js',
+  './sync-client.js',
   './geo-helper.js',
   './camera-helper.js',
   './icons/icon-192.png',
@@ -200,4 +205,55 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(estrategiaAppShell(event.request));
+});
+
+// Notificacion a todas las pestanas controladas o abiertas por la app
+function notificarClientes(mensajes) {
+  const lista = Array.isArray(mensajes) ? mensajes : [mensajes];
+
+  return self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    .then((clientes) => {
+      clientes.forEach((cliente) => {
+        lista.forEach((mensaje) => {
+          try {
+            cliente.postMessage(mensaje);
+          } catch (error) {
+            // Un cliente que ya no existe no debe abortar la sincronizacion.
+          }
+        });
+      });
+      return clientes.length;
+    });
+}
+
+// Sincronizacion en segundo plano del Outbox (Background Sync API)
+self.addEventListener('sync', (event) => {
+  if (!event.tag || event.tag !== self.SyncCore.SYNC_TAG) {
+    return;
+  }
+
+  event.waitUntil(
+    (() => {
+      const notificaciones = [];
+
+      function encolar(mensaje) {
+        notificaciones.push(mensaje);
+      }
+
+      return self.SyncCore.procesarOutbox({ notificar: encolar })
+        .then((resumen) => {
+          return notificarClientes(notificaciones).then(() => resumen);
+        })
+        .catch((error) => {
+          notificaciones.push({
+            tipo: 'SYNC_ERROR',
+            codigo: (error && error.codigo) || 'SYNC_FALLIDO',
+            mensaje: (error && error.message) || 'La sincronizacion no pudo completarse.'
+          });
+          return notificarClientes(notificaciones).then(() => {
+            throw error;
+          });
+        });
+    })()
+  );
 });
