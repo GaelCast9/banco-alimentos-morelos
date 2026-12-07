@@ -113,7 +113,7 @@
           <div class="grid-2">
             <label class="campo">
               <span>Cajas</span>
-              <input id="input-cajas" type="number" min="1" step="1" value="1" required>
+              <input id="input-cajas" type="number" min="1" step="1" value="1" inputmode="numeric" required>
             </label>
             <label class="campo">
               <span>Fecha de Caducidad</span>
@@ -124,11 +124,11 @@
           <div class="grid-2">
             <label class="campo">
               <span>Peso Bruto (kg)</span>
-              <input id="input-peso-bruto" type="number" min="0" step="0.1" placeholder="0.0" required>
+              <input id="input-peso-bruto" type="number" min="0" step="0.1" placeholder="0.0" inputmode="decimal" required>
             </label>
             <label class="campo">
               <span>Peso Merma (kg)</span>
-              <input id="input-peso-merma" type="number" min="0" step="0.1" value="0" required>
+              <input id="input-peso-merma" type="number" min="0" step="0.1" value="0" inputmode="decimal" required>
             </label>
           </div>
 
@@ -137,11 +137,12 @@
             <span>Confirmo temperatura adecuada de transporte refrigerado</span>
           </label>
 
-          <p id="semaforo-preview" class="estado-texto">Semáforo sanitario pendiente de captura.</p>
+          <p id="semaforo-preview" class="semaforo-preview" aria-live="polite">Semáforo sanitario pendiente de captura.</p>
 
           <button id="btn-agregar-lote" class="btn btn-primario btn-bloque" type="submit">
             Agregar Lote al Manifiesto
           </button>
+          <div id="estado-lote" class="estado-texto" aria-live="polite" hidden></div>
         </form>
 
         <ul id="lista-lotes-borrador" class="lista-items">
@@ -174,6 +175,9 @@
 
       <article class="card">
         <h2>4. Cierre de Manifiesto</h2>
+        <div id="resumen-cierre" class="resumen-cierre" aria-live="polite">
+          Sin borrador activo. Valida la llegada o agrega un lote para iniciar.
+        </div>
         <label class="campo">
           <span>Observaciones de Recolección</span>
           <textarea id="input-observaciones" rows="2" placeholder="Notas del andén o justificación de rango..."></textarea>
@@ -181,6 +185,7 @@
         <button id="btn-cerrar-manifiesto" class="btn btn-exito btn-bloque" type="button">
           Cerrar y Firmar Manifiesto
         </button>
+        <div id="estado-cierre" class="estado-texto" aria-live="polite" hidden></div>
       </article>
     </section>
 
@@ -216,7 +221,11 @@
     <!-- Vista 3: Tablero de acopio -->
     <section id="vista-tablero" class="vista" hidden>
       <article class="card">
-        <h2>Resumen de Acopio por Categoría</h2>
+        <div class="card-header">
+          <h2>Resumen de Acopio por Categoría</h2>
+          <button id="btn-actualizar-tablero" class="btn btn-secundario" type="button">Actualizar</button>
+        </div>
+        <p id="estado-tablero" class="etiqueta-meta" aria-live="polite">Abre esta pestaña para consolidar el acopio.</p>
         <div id="tablero-categorias" class="grid-2">
           <div class="metrica">
             <span class="metrica-titulo">Sucursales Activas</span>
@@ -226,7 +235,62 @@
             <span class="metrica-titulo">Categorías</span>
             <strong id="metrica-categorias" class="metrica-valor">0</strong>
           </div>
+          <div class="metrica">
+            <span class="metrica-titulo">Manifiestos Cerrados</span>
+            <strong id="metrica-manifiestos" class="metrica-valor">0</strong>
+            <span id="metrica-manifiestos-detalle" class="metrica-detalle">0 pendientes de envío</span>
+          </div>
+          <div class="metrica">
+            <span class="metrica-titulo">Lotes Rescatados</span>
+            <strong id="metrica-lotes" class="metrica-valor">0</strong>
+            <span id="metrica-lotes-detalle" class="metrica-detalle">0 cajas</span>
+          </div>
+          <div class="metrica">
+            <span class="metrica-titulo">Kg Netos Aprovechables</span>
+            <strong id="metrica-kg-neto" class="metrica-valor">0</strong>
+            <span id="metrica-kg-bruto" class="metrica-detalle">de 0 kg brutos</span>
+          </div>
+          <div class="metrica">
+            <span class="metrica-titulo">Kg de Merma</span>
+            <strong id="metrica-kg-merma" class="metrica-valor metrica-merma">0</strong>
+            <span id="metrica-porcentaje-merma" class="metrica-detalle">0 % del peso bruto</span>
+          </div>
         </div>
+
+        <h3 class="subtitulo-tablero">Semáforo sanitario de los lotes</h3>
+        <div class="grid-3">
+          <div class="metrica semaforo-verde">
+            <span class="metrica-titulo">● Verde · Apto</span>
+            <strong id="semaforo-total-verde" class="metrica-valor">0</strong>
+          </div>
+          <div class="metrica semaforo-amarillo">
+            <span class="metrica-titulo">● Amarillo · Inmediato</span>
+            <strong id="semaforo-total-amarillo" class="metrica-valor">0</strong>
+          </div>
+          <div class="metrica semaforo-rojo">
+            <span class="metrica-titulo">● Rojo · No apto</span>
+            <strong id="semaforo-total-rojo" class="metrica-valor">0</strong>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2>Distribución Equitativa por Categoría</h2>
+        <label class="campo">
+          <span>Comunidades a atender</span>
+          <input id="input-comunidades" type="number" min="1" max="500" step="1" value="4" inputmode="numeric">
+        </label>
+        <p class="etiqueta-meta">Los kilos en consumo inmediato (amarillo) deben repartirse primero.</p>
+        <ul id="lista-distribucion" class="lista-items">
+          <li class="item-vacio">Sin datos de acopio todavía.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <h2>Mermas por Cadena Comercial</h2>
+        <ul id="lista-mermas-cadena" class="lista-items">
+          <li class="item-vacio">Sin manifiestos cerrados todavía.</li>
+        </ul>
       </article>
     </section>
   </main>
@@ -237,6 +301,7 @@
   <script src="./sync-client.js"></script>
   <script src="./geo-helper.js"></script>
   <script src="./camera-helper.js"></script>
+  <script src="./reglas-negocio.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

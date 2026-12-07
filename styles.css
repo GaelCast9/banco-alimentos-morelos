@@ -384,6 +384,182 @@ button:focus-visible {
   color: #4ade80;
 }
 
+/* Modulo 4: semaforo sanitario, lotes, cierre y tablero */
+.semaforo-preview {
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.7rem 0.8rem;
+  border: 2px solid var(--borde);
+  border-radius: 8px;
+  background-color: var(--bg-campo);
+  color: var(--texto-secundario);
+  font-weight: 600;
+}
+
+.semaforo-verde {
+  background-color: #14532d;
+  border-color: #22c55e;
+  color: #dcfce7;
+}
+
+.semaforo-amarillo {
+  background-color: #422006;
+  border-color: #facc15;
+  color: #fef9c3;
+}
+
+.semaforo-rojo {
+  background-color: #7f1d1d;
+  border-color: #ef4444;
+  color: #fee2e2;
+}
+
+.semaforo-sin_clasificar {
+  background-color: var(--bg-campo);
+  border-color: #64748b;
+  color: var(--texto-secundario);
+}
+
+.semaforo-chip {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border: 2px solid;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.metrica.semaforo-verde .metrica-titulo,
+.metrica.semaforo-amarillo .metrica-titulo,
+.metrica.semaforo-rojo .metrica-titulo,
+.metrica.semaforo-verde .metrica-valor,
+.metrica.semaforo-amarillo .metrica-valor,
+.metrica.semaforo-rojo .metrica-valor {
+  color: inherit;
+}
+
+.lista-items li.lote-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  border-left-width: 6px;
+}
+
+.lista-items li.borde-verde {
+  border-left-color: #22c55e;
+}
+
+.lista-items li.borde-amarillo {
+  border-left-color: #facc15;
+}
+
+.lista-items li.borde-rojo {
+  border-left-color: #ef4444;
+}
+
+.lote-encabezado,
+.fila-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fila-encabezado {
+  justify-content: space-between;
+}
+
+.lote-detalle {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--texto-secundario);
+}
+
+.btn-chico {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 0.35rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.lista-errores {
+  margin: 0.35rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.resumen-cierre {
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 2px dashed var(--borde);
+  border-radius: 8px;
+  font-size: 0.9rem;
+  color: var(--texto-secundario);
+}
+
+.resumen-cierre p {
+  margin: 0 0 0.35rem;
+}
+
+.resumen-linea {
+  color: var(--texto-principal);
+  font-weight: 600;
+}
+
+.requisito-ok {
+  color: #4ade80;
+  font-weight: 700;
+}
+
+.requisito-pendiente {
+  color: #fbbf24;
+  font-weight: 600;
+}
+
+.subtitulo-tablero {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.metrica-detalle {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: var(--texto-secundario);
+}
+
+.metrica-valor.metrica-merma {
+  color: #f87171;
+}
+
+.barra {
+  height: 12px;
+  margin: 0.4rem 0;
+  overflow: hidden;
+  background-color: var(--bg-principal);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+}
+
+.barra-relleno {
+  height: 100%;
+  background-color: var(--exito);
+}
+
+.barra-relleno.barra-merma {
+  background-color: var(--peligro);
+}
+
+[aria-invalid="true"] {
+  border-color: #ef4444;
+}
+
 #visor-camara {
   width: 100%;
   min-height: 240px;
