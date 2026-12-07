@@ -282,34 +282,79 @@ function poblarSelectCategorias(categorias) {
   });
 }
 
-// Carga de historial de manifiestos (Network First + FIFO)
+// Carga del historial local: solo manifiestos sincronizados en IndexedDB.
 function cargarHistorialManifiestos() {
   const estado = document.getElementById('estado-historial');
   const lista = document.getElementById('lista-historial-manifiestos');
-  if (estado) estado.textContent = 'Consultando manifiestos...';
+  if (estado) estado.textContent = 'Consultando historial local...';
+
+  if (!window.DBHelper || typeof DBHelper.obtenerSincronizados !== 'function') {
+    if (estado) estado.textContent = 'IndexedDB no está disponible para cargar el historial.';
+    if (lista) lista.innerHTML = '';
+    return Promise.resolve();
+  }
+
+  return DBHelper.obtenerSincronizados()
+    .then((manifiestos) => {
+      const sincronizados = (Array.isArray(manifiestos) ? manifiestos : [])
+        .filter((m) => m && m.estatusSync === 'sincronizado')
+        .sort((a, b) => {
+          const fechaA = Date.parse(a.timestampCierre || a.timestampLlegada || '') || 0;
+          const fechaB = Date.parse(b.timestampCierre || b.timestampLlegada || '') || 0;
+          return fechaB - fechaA;
+        });
+
+      if (estado) {
+        estado.textContent = `Historial local: ${sincronizados.length} manifiestos sincronizados.`;
+      }
+      if (!lista) return;
+
+      lista.innerHTML = '';
+      if (!sincronizados.length) {
+        const vacio = document.createElement('li');
+        vacio.className = 'item-vacio';
+        vacio.textContent = 'Sin manifiestos sincronizados en IndexedDB.';
+        lista.appendChild(vacio);
+        return;
+      }
+
+      sincronizados.forEach((m) => {
+        const li = document.createElement('li');
+        const cantidadLotes = Array.isArray(m.lotes) ? m.lotes.length : 0;
+        li.textContent = `${m.folioDonacion} | Sucursal: ${m.idSucursal} | Lotes: ${cantidadLotes} | Estado: ${m.estatusSync}`;
+        lista.appendChild(li);
+      });
+    })
+    .catch((error) => {
+      if (estado) {
+        estado.textContent = `No se pudo obtener el historial local: ${error && error.message ? error.message : 'error desconocido'}.`;
+      }
+      console.error('[App] No se pudo consultar el historial local:', error && error.codigo ? error.codigo : error);
+    });
+}
+
+function importarSemillaHistorial() {
+  if (!window.DBHelper || typeof DBHelper.importarManifiestosSincronizados !== 'function') {
+    return Promise.resolve({ importados: 0, omitidos: 0, invalidos: 0 });
+  }
 
   return fetch('./data/manifiestos.json')
     .then((respuesta) => {
       if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
       return respuesta.json();
     })
-    .then((manifiestos) => {
-      if (estado) {
-        estado.textContent = `Se cargaron ${manifiestos.length} manifiestos consolidados.`;
-      }
-      if (!lista) return;
-      lista.innerHTML = '';
+    .then((datos) => {
+      const sincronizados = (Array.isArray(datos) ? datos : [])
+        .filter((m) => m && m.estatusSync === 'sincronizado');
 
-      manifiestos.forEach((m) => {
-        const li = document.createElement('li');
-        li.textContent = `${m.folioDonacion} | Sucursal: ${m.idSucursal} | Lotes: ${m.lotes.length} | Estado: ${m.estatusSync}`;
-        lista.appendChild(li);
-      });
+      if (!sincronizados.length) {
+        return { importados: 0, omitidos: 0, invalidos: 0 };
+      }
+      return DBHelper.importarManifiestosSincronizados(sincronizados);
     })
     .catch((error) => {
-      if (estado) {
-        estado.textContent = `No se pudo obtener historial: ${error.message}`;
-      }
+      console.warn('[App] No se pudo importar la semilla del historial:', error && error.codigo ? error.codigo : error);
+      return { importados: 0, omitidos: 0, invalidos: 0 };
     });
 }
 
@@ -1990,7 +2035,9 @@ inicializarNavegacion();
 cargarCatalogosIniciales().then(function () {
   recuperarBorradorActivo();
 });
-cargarHistorialManifiestos();
+importarSemillaHistorial().then(function () {
+  cargarHistorialManifiestos();
+});
 
 function renderizarOutbox(manifiestos) {
   const lista = document.getElementById('lista-outbox');
@@ -2043,6 +2090,7 @@ document.getElementById('btn-recargar-historial').addEventListener('click', () =
 document.querySelectorAll('.tab-btn').forEach((boton) => {
   boton.addEventListener('click', () => {
     if (boton.getAttribute('data-vista') === 'vista-historial') {
+      cargarHistorialManifiestos();
       cargarBandejaOutbox();
     }
   });
@@ -2116,6 +2164,7 @@ document.addEventListener('sync-estado', (evento) => {
   if (mensaje.tipo === 'MANIFIESTO_SINCRONIZADO' ||
       mensaje.tipo === 'SYNC_RESUMEN' ||
       mensaje.tipo === 'SYNC_FINALIZADO') {
+    cargarHistorialManifiestos();
     cargarBandejaOutbox();
   }
 });

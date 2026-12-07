@@ -23,5 +23,873 @@
     "observacionesRecoleccion": "Entrega verificada en andén principal.",
     "evidenciaFotoBase64": "",
     "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0002",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-12-06T09:05:00-06:00",
+    "timestampCierre": "2026-12-06T09:38:00-06:00",
+    "coordenadasAnden": { "lat": 18.8816, "lng": -99.176, "precisionMetros": 12 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Arroz grano largo 1kg",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 100,
+        "pesoMermaKg": 3,
+        "pesoNetoAprovechableKg": 97,
+        "fechaCaducidad": "2027-03-15",
+        "estadoSanitario": "apto"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Manzana golden kg",
+        "cantidadCajas": 6,
+        "pesoBrutoKg": 48,
+        "pesoMermaKg": 4,
+        "pesoNetoAprovechableKg": 44,
+        "fechaCaducidad": "2026-12-10",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Recepción en andén 2, cadena de frío verificada.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0003",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-12-05T07:40:00-06:00",
+    "timestampCierre": "2026-12-05T08:15:00-06:00",
+    "coordenadasAnden": { "lat": 18.8438, "lng": -99.2251, "precisionMetros": 120 },
+    "validacionUbicacion": "manual_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-PAN",
+        "descripcionProducto": "Pan blanco 680g",
+        "cantidadCajas": 8,
+        "pesoBrutoKg": 20,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 18,
+        "fechaCaducidad": "2026-12-07",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "GPS sin lectura; se validó con folio físico de acceso.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0004",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-12-05T10:20:00-06:00",
+    "timestampCierre": "2026-12-05T10:55:00-06:00",
+    "coordenadasAnden": { "lat": 18.9209, "lng": -99.2347, "precisionMetros": 9 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-CAR",
+        "descripcionProducto": "Pollo entero fresco kg",
+        "cantidadCajas": 12,
+        "pesoBrutoKg": 60,
+        "pesoMermaKg": 5,
+        "pesoNetoAprovechableKg": 55,
+        "fechaCaducidad": "2026-12-07",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Producto cárnico recibido en cadena de frío.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0005",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-12-04T08:00:00-06:00",
+    "timestampCierre": "2026-12-04T08:30:00-06:00",
+    "coordenadasAnden": { "lat": 18.8839, "lng": -99.174, "precisionMetros": 15 },
+    "validacionUbicacion": "fuera_rango",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Leche entera 1L",
+        "cantidadCajas": 20,
+        "pesoBrutoKg": 200,
+        "pesoMermaKg": 8,
+        "pesoNetoAprovechableKg": 192,
+        "fechaCaducidad": "2026-12-09",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Unidad estacionada en calle lateral; acceso a andén bloqueado por obra.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0006",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-12-04T11:10:00-06:00",
+    "timestampCierre": "2026-12-04T11:48:00-06:00",
+    "coordenadasAnden": { "lat": 18.8441, "lng": -99.2249, "precisionMetros": 22 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Tomate saladet kg",
+        "cantidadCajas": 15,
+        "pesoBrutoKg": 90,
+        "pesoMermaKg": 6,
+        "pesoNetoAprovechableKg": 84,
+        "fechaCaducidad": "2026-12-08",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Azúcar estándar 1kg",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 100,
+        "pesoMermaKg": 1,
+        "pesoNetoAprovechableKg": 99,
+        "fechaCaducidad": "2027-06-01",
+        "estadoSanitario": "apto"
+      }
+    ],
+    "observacionesRecoleccion": "Pendiente de envío al servidor central.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "pendiente"
+  },
+  {
+    "folioDonacion": "MAN-2026-0007",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-12-03T07:30:00-06:00",
+    "timestampCierre": "2026-12-03T08:02:00-06:00",
+    "coordenadasAnden": { "lat": 18.9213, "lng": -99.2342, "precisionMetros": 14 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Queso panela 400g",
+        "cantidadCajas": 6,
+        "pesoBrutoKg": 24,
+        "pesoMermaKg": 1,
+        "pesoNetoAprovechableKg": 23,
+        "fechaCaducidad": "2026-12-07",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-PAN",
+        "descripcionProducto": "Bolillo kg",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 25,
+        "pesoMermaKg": 3,
+        "pesoNetoAprovechableKg": 22,
+        "fechaCaducidad": "2026-12-05",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0008",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-12-03T09:15:00-06:00",
+    "timestampCierre": "2026-12-03T09:50:00-06:00",
+    "coordenadasAnden": { "lat": 18.8813, "lng": -99.1763, "precisionMetros": 10 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-CAR",
+        "descripcionProducto": "Carne molida de res kg",
+        "cantidadCajas": 8,
+        "pesoBrutoKg": 40,
+        "pesoMermaKg": 3,
+        "pesoNetoAprovechableKg": 37,
+        "fechaCaducidad": "2026-12-06",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Plátano tabasco kg",
+        "cantidadCajas": 12,
+        "pesoBrutoKg": 60,
+        "pesoMermaKg": 5,
+        "pesoNetoAprovechableKg": 55,
+        "fechaCaducidad": "2026-12-06",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Recepción en andén 2, cadena de frío verificada.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0009",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-12-02T08:25:00-06:00",
+    "timestampCierre": "2026-12-02T09:00:00-06:00",
+    "coordenadasAnden": { "lat": 18.8436, "lng": -99.2253, "precisionMetros": 11 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Frijol negro 1kg",
+        "cantidadCajas": 15,
+        "pesoBrutoKg": 150,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 148,
+        "fechaCaducidad": "2027-05-20",
+        "estadoSanitario": "apto"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0010",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-12-02T10:40:00-06:00",
+    "timestampCierre": "2026-12-02T11:12:00-06:00",
+    "coordenadasAnden": { "lat": 18.9233, "lng": -99.2328, "precisionMetros": 18 },
+    "validacionUbicacion": "fuera_rango",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Crema ácida 450g",
+        "cantidadCajas": 5,
+        "pesoBrutoKg": 20,
+        "pesoMermaKg": 1,
+        "pesoNetoAprovechableKg": 19,
+        "fechaCaducidad": "2026-12-06",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Vehículo detenido a 300 m por tráfico; entrega verificada con guardia.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "pendiente"
+  },
+  {
+    "folioDonacion": "MAN-2026-0011",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-12-01T07:50:00-06:00",
+    "timestampCierre": "2026-12-01T08:25:00-06:00",
+    "coordenadasAnden": { "lat": 18.8815, "lng": -99.1759, "precisionMetros": 19 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-PAN",
+        "descripcionProducto": "Pan integral 500g",
+        "cantidadCajas": 12,
+        "pesoBrutoKg": 30,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 28,
+        "fechaCaducidad": "2026-12-04",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Yogurt natural 1L",
+        "cantidadCajas": 8,
+        "pesoBrutoKg": 64,
+        "pesoMermaKg": 4,
+        "pesoNetoAprovechableKg": 60,
+        "fechaCaducidad": "2026-12-07",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Recepción en andén 2, cadena de frío verificada.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0012",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-12-01T09:35:00-06:00",
+    "timestampCierre": "2026-12-01T10:05:00-06:00",
+    "coordenadasAnden": { "lat": 18.8439, "lng": -99.225, "precisionMetros": 17 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Zanahoria kg",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 70,
+        "pesoMermaKg": 8,
+        "pesoNetoAprovechableKg": 62,
+        "fechaCaducidad": "2026-12-05",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0013",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-30T08:05:00-06:00",
+    "timestampCierre": "2026-11-30T08:40:00-06:00",
+    "coordenadasAnden": { "lat": 18.921, "lng": -99.2344, "precisionMetros": 11 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-CAR",
+        "descripcionProducto": "Salchicha de pavo 500g",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 30,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 28,
+        "fechaCaducidad": "2026-12-03",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Aceite vegetal 900ml",
+        "cantidadCajas": 12,
+        "pesoBrutoKg": 144,
+        "pesoMermaKg": 0,
+        "pesoNetoAprovechableKg": 144,
+        "fechaCaducidad": "2027-04-10",
+        "estadoSanitario": "apto"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0014",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-11-30T10:10:00-06:00",
+    "timestampCierre": "2026-11-30T10:45:00-06:00",
+    "coordenadasAnden": { "lat": 18.8814, "lng": -99.1762, "precisionMetros": 95 },
+    "validacionUbicacion": "manual_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-PAN",
+        "descripcionProducto": "Bolillo kg",
+        "cantidadCajas": 9,
+        "pesoBrutoKg": 22,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 20,
+        "fechaCaducidad": "2026-12-02",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Precisión GPS insuficiente (95 m); Plan B con folio físico.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0015",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-29T07:55:00-06:00",
+    "timestampCierre": "2026-11-29T08:30:00-06:00",
+    "coordenadasAnden": { "lat": 18.844, "lng": -99.2248, "precisionMetros": 20 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Leche entera 1L",
+        "cantidadCajas": 18,
+        "pesoBrutoKg": 180,
+        "pesoMermaKg": 6,
+        "pesoNetoAprovechableKg": 174,
+        "fechaCaducidad": "2026-12-04",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Manzana golden kg",
+        "cantidadCajas": 8,
+        "pesoBrutoKg": 64,
+        "pesoMermaKg": 4,
+        "pesoNetoAprovechableKg": 60,
+        "fechaCaducidad": "2026-12-03",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0016",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-29T09:20:00-06:00",
+    "timestampCierre": "2026-11-29T09:55:00-06:00",
+    "coordenadasAnden": { "lat": 18.9212, "lng": -99.2346, "precisionMetros": 25 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Arroz grano largo 1kg",
+        "cantidadCajas": 20,
+        "pesoBrutoKg": 200,
+        "pesoMermaKg": 3,
+        "pesoNetoAprovechableKg": 197,
+        "fechaCaducidad": "2027-02-28",
+        "estadoSanitario": "apto"
+      }
+    ],
+    "observacionesRecoleccion": "Pendiente de envío al servidor central.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "pendiente"
+  },
+  {
+    "folioDonacion": "MAN-2026-0017",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-11-28T08:15:00-06:00",
+    "timestampCierre": "2026-11-28T08:50:00-06:00",
+    "coordenadasAnden": { "lat": 18.8836, "lng": -99.1739, "precisionMetros": 14 },
+    "validacionUbicacion": "fuera_rango",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-CAR",
+        "descripcionProducto": "Pollo entero fresco kg",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 50,
+        "pesoMermaKg": 4,
+        "pesoNetoAprovechableKg": 46,
+        "fechaCaducidad": "2026-12-01",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Andén ocupado por descarga; unidad a 210 m del punto de entrega.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0018",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-28T10:30:00-06:00",
+    "timestampCierre": "2026-11-28T11:05:00-06:00",
+    "coordenadasAnden": { "lat": 18.8437, "lng": -99.2252, "precisionMetros": 9 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-PAN",
+        "descripcionProducto": "Pan blanco 680g",
+        "cantidadCajas": 14,
+        "pesoBrutoKg": 35,
+        "pesoMermaKg": 3,
+        "pesoNetoAprovechableKg": 32,
+        "fechaCaducidad": "2026-12-01",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Queso panela 400g",
+        "cantidadCajas": 7,
+        "pesoBrutoKg": 28,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 26,
+        "fechaCaducidad": "2026-12-03",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0019",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-27T07:45:00-06:00",
+    "timestampCierre": "2026-11-27T08:18:00-06:00",
+    "coordenadasAnden": { "lat": 18.9211, "lng": -99.2343, "precisionMetros": 8 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Tomate saladet kg",
+        "cantidadCajas": 20,
+        "pesoBrutoKg": 120,
+        "pesoMermaKg": 10,
+        "pesoNetoAprovechableKg": 110,
+        "fechaCaducidad": "2026-11-30",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0020",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-11-27T09:50:00-06:00",
+    "timestampCierre": "2026-11-27T10:25:00-06:00",
+    "coordenadasAnden": { "lat": 18.8812, "lng": -99.1764, "precisionMetros": 7 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Azúcar estándar 1kg",
+        "cantidadCajas": 25,
+        "pesoBrutoKg": 250,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 248,
+        "fechaCaducidad": "2027-07-15",
+        "estadoSanitario": "apto"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-CAR",
+        "descripcionProducto": "Carne molida de res kg",
+        "cantidadCajas": 6,
+        "pesoBrutoKg": 30,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 28,
+        "fechaCaducidad": "2026-11-30",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Recepción en andén 2, cadena de frío verificada.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0021",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-26T08:00:00-06:00",
+    "timestampCierre": "2026-11-26T08:35:00-06:00",
+    "coordenadasAnden": { "lat": 18.8438, "lng": -99.225, "precisionMetros": 14 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Yogurt natural 1L",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 80,
+        "pesoMermaKg": 5,
+        "pesoNetoAprovechableKg": 75,
+        "fechaCaducidad": "2026-12-02",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0022",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-26T10:15:00-06:00",
+    "timestampCierre": "2026-11-26T10:50:00-06:00",
+    "coordenadasAnden": { "lat": 18.9211, "lng": -99.2345, "precisionMetros": 110 },
+    "validacionUbicacion": "manual_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-PAN",
+        "descripcionProducto": "Pan integral 500g",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 25,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 23,
+        "fechaCaducidad": "2026-11-29",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Sin señal GPS en interior; validación manual con folio físico.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "pendiente"
+  },
+  {
+    "folioDonacion": "MAN-2026-0023",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-11-25T07:35:00-06:00",
+    "timestampCierre": "2026-11-25T08:10:00-06:00",
+    "coordenadasAnden": { "lat": 18.8817, "lng": -99.1761, "precisionMetros": 16 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Plátano tabasco kg",
+        "cantidadCajas": 14,
+        "pesoBrutoKg": 70,
+        "pesoMermaKg": 6,
+        "pesoNetoAprovechableKg": 64,
+        "fechaCaducidad": "2026-11-28",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Frijol negro 1kg",
+        "cantidadCajas": 12,
+        "pesoBrutoKg": 120,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 118,
+        "fechaCaducidad": "2027-01-30",
+        "estadoSanitario": "apto"
+      }
+    ],
+    "observacionesRecoleccion": "Recepción en andén 2, cadena de frío verificada.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0024",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-25T09:40:00-06:00",
+    "timestampCierre": "2026-11-25T10:15:00-06:00",
+    "coordenadasAnden": { "lat": 18.8439, "lng": -99.2253, "precisionMetros": 23 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-CAR",
+        "descripcionProducto": "Salchicha de pavo 500g",
+        "cantidadCajas": 8,
+        "pesoBrutoKg": 24,
+        "pesoMermaKg": 1,
+        "pesoNetoAprovechableKg": 23,
+        "fechaCaducidad": "2026-11-28",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0025",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-24T08:20:00-06:00",
+    "timestampCierre": "2026-11-24T08:55:00-06:00",
+    "coordenadasAnden": { "lat": 18.9235, "lng": -99.2325, "precisionMetros": 16 },
+    "validacionUbicacion": "fuera_rango",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Leche entera 1L",
+        "cantidadCajas": 16,
+        "pesoBrutoKg": 160,
+        "pesoMermaKg": 7,
+        "pesoNetoAprovechableKg": 153,
+        "fechaCaducidad": "2026-11-29",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Tráfico en Av. Morelos; llegada a 260 m del andén.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0026",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-11-24T10:25:00-06:00",
+    "timestampCierre": "2026-11-24T11:00:00-06:00",
+    "coordenadasAnden": { "lat": 18.8814, "lng": -99.176, "precisionMetros": 21 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-PAN",
+        "descripcionProducto": "Bolillo kg",
+        "cantidadCajas": 12,
+        "pesoBrutoKg": 30,
+        "pesoMermaKg": 4,
+        "pesoNetoAprovechableKg": 26,
+        "fechaCaducidad": "2026-11-27",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Zanahoria kg",
+        "cantidadCajas": 9,
+        "pesoBrutoKg": 63,
+        "pesoMermaKg": 6,
+        "pesoNetoAprovechableKg": 57,
+        "fechaCaducidad": "2026-11-28",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Pendiente de envío al servidor central.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "pendiente"
+  },
+  {
+    "folioDonacion": "MAN-2026-0027",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-23T07:50:00-06:00",
+    "timestampCierre": "2026-11-23T08:25:00-06:00",
+    "coordenadasAnden": { "lat": 18.8438, "lng": -99.2249, "precisionMetros": 10 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Aceite vegetal 900ml",
+        "cantidadCajas": 18,
+        "pesoBrutoKg": 216,
+        "pesoMermaKg": 1,
+        "pesoNetoAprovechableKg": 215,
+        "fechaCaducidad": "2027-03-20",
+        "estadoSanitario": "apto"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0028",
+    "idSucursal": "SUC-001",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-23T09:30:00-06:00",
+    "timestampCierre": "2026-11-23T10:05:00-06:00",
+    "coordenadasAnden": { "lat": 18.9208, "lng": -99.2348, "precisionMetros": 13 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-LAC",
+        "descripcionProducto": "Crema ácida 450g",
+        "cantidadCajas": 9,
+        "pesoBrutoKg": 36,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 34,
+        "fechaCaducidad": "2026-11-27",
+        "estadoSanitario": "consumo_inmediato"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-CAR",
+        "descripcionProducto": "Pollo entero fresco kg",
+        "cantidadCajas": 8,
+        "pesoBrutoKg": 40,
+        "pesoMermaKg": 3,
+        "pesoNetoAprovechableKg": 37,
+        "fechaCaducidad": "2026-11-26",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Recepción en andén principal, cadena de frío verificada.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0029",
+    "idSucursal": "SUC-002",
+    "idRecolector": "REC-02",
+    "timestampLlegada": "2026-11-22T08:10:00-06:00",
+    "timestampCierre": "2026-11-22T08:45:00-06:00",
+    "coordenadasAnden": { "lat": 18.8815, "lng": -99.1763, "precisionMetros": 12 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-FRU",
+        "descripcionProducto": "Manzana golden kg",
+        "cantidadCajas": 11,
+        "pesoBrutoKg": 88,
+        "pesoMermaKg": 5,
+        "pesoNetoAprovechableKg": 83,
+        "fechaCaducidad": "2026-11-27",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén 2.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
+  },
+  {
+    "folioDonacion": "MAN-2026-0030",
+    "idSucursal": "SUC-003",
+    "idRecolector": "REC-01",
+    "timestampLlegada": "2026-11-22T10:05:00-06:00",
+    "timestampCierre": "2026-11-22T10:40:00-06:00",
+    "coordenadasAnden": { "lat": 18.8437, "lng": -99.2251, "precisionMetros": 15 },
+    "validacionUbicacion": "en_anden",
+    "lotes": [
+      {
+        "idLote": "LOT-01",
+        "idCategoria": "CAT-ABA",
+        "descripcionProducto": "Arroz grano largo 1kg",
+        "cantidadCajas": 22,
+        "pesoBrutoKg": 220,
+        "pesoMermaKg": 4,
+        "pesoNetoAprovechableKg": 216,
+        "fechaCaducidad": "2027-04-30",
+        "estadoSanitario": "apto"
+      },
+      {
+        "idLote": "LOT-02",
+        "idCategoria": "CAT-PAN",
+        "descripcionProducto": "Pan blanco 680g",
+        "cantidadCajas": 10,
+        "pesoBrutoKg": 25,
+        "pesoMermaKg": 2,
+        "pesoNetoAprovechableKg": 23,
+        "fechaCaducidad": "2026-11-25",
+        "estadoSanitario": "consumo_inmediato"
+      }
+    ],
+    "observacionesRecoleccion": "Entrega verificada en andén principal.",
+    "evidenciaFotoBase64": "",
+    "estatusSync": "sincronizado"
   }
 ]

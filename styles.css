@@ -363,6 +363,15 @@ button:focus-visible {
   font-style: italic;
 }
 
+#lista-historial-manifiestos {
+  height: 420px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 0.35rem;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
 .metrica {
   background-color: var(--bg-campo);
   border: 2px solid var(--borde);

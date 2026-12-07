@@ -674,6 +674,84 @@
     return obtenerManifiestosPorEstado('sincronizado');
   }
 
+  function normalizarManifiestoImportado(datos) {
+    var lotes = Array.isArray(datos.lotes) ? datos.lotes.map(function (lote, indice) {
+      var numero = indice + 1;
+      var idLote = lote && esTexto(lote.idLote)
+        ? lote.idLote
+        : 'LOT-' + (numero < 10 ? '0' + numero : String(numero));
+
+      return {
+        idLote: idLote,
+        idCategoria: lote && lote.idCategoria ? lote.idCategoria : '',
+        descripcionProducto: lote && lote.descripcionProducto ? lote.descripcionProducto : '',
+        cantidadCajas: lote && Object.prototype.hasOwnProperty.call(lote, 'cantidadCajas') ? lote.cantidadCajas : null,
+        pesoBrutoKg: lote && Object.prototype.hasOwnProperty.call(lote, 'pesoBrutoKg') ? lote.pesoBrutoKg : null,
+        pesoMermaKg: lote && Object.prototype.hasOwnProperty.call(lote, 'pesoMermaKg') ? lote.pesoMermaKg : null,
+        pesoNetoAprovechableKg: lote && Object.prototype.hasOwnProperty.call(lote, 'pesoNetoAprovechableKg') ? lote.pesoNetoAprovechableKg : null,
+        fechaCaducidad: lote && lote.fechaCaducidad ? lote.fechaCaducidad : '',
+        estadoSanitario: lote && lote.estadoSanitario ? lote.estadoSanitario : ''
+      };
+    }) : [];
+
+    return {
+      folioDonacion: datos.folioDonacion,
+      idSucursal: datos.idSucursal,
+      idRecolector: datos.idRecolector,
+      timestampLlegada: esTexto(datos.timestampLlegada) ? datos.timestampLlegada : null,
+      timestampCierre: esTexto(datos.timestampCierre) ? datos.timestampCierre : null,
+      coordenadasAnden: datos.coordenadasAnden || null,
+      validacionUbicacion: datos.validacionUbicacion || null,
+      lotes: lotes,
+      observacionesRecoleccion: datos.observacionesRecoleccion || '',
+      evidenciaFotoBase64: datos.evidenciaFotoBase64 || '',
+      estatusSync: 'sincronizado',
+      folioFisicoAnden: datos.folioFisicoAnden || '',
+      justificacionUbicacion: datos.justificacionUbicacion || '',
+      confirmacionCadenaFrio: Object.prototype.hasOwnProperty.call(datos, 'confirmacionCadenaFrio') ? datos.confirmacionCadenaFrio : null,
+      timestampSincronizacion: esTexto(datos.timestampSincronizacion) ? datos.timestampSincronizacion : new Date().toISOString()
+    };
+  }
+
+  function importarManifiestosSincronizados(manifiestos) {
+    if (!Array.isArray(manifiestos)) {
+      return Promise.reject(crearError('REGISTRO_INVALIDO', 'La lista de manifiestos a importar es inválida.'));
+    }
+
+    var candidatos = manifiestos.filter(function (manifiesto) {
+      return manifiesto && manifiesto.estatusSync === 'sincronizado';
+    });
+
+    return escribir([ALMACEN_OUTBOX, ALMACEN_BITACORA], function (transaccion, asignar) {
+      var almacen = transaccion.objectStore(ALMACEN_OUTBOX);
+      var bitacora = transaccion.objectStore(ALMACEN_BITACORA);
+      var resultado = { importados: 0, omitidos: 0, invalidos: 0 };
+      asignar(resultado);
+
+      candidatos.forEach(function (datos) {
+        if (!esTexto(datos.folioDonacion) || !esTexto(datos.idSucursal) || !esTexto(datos.idRecolector)) {
+          resultado.invalidos += 1;
+          return;
+        }
+
+        var peticion = almacen.get(datos.folioDonacion);
+        peticion.onsuccess = function () {
+          if (peticion.result) {
+            resultado.omitidos += 1;
+            return;
+          }
+
+          var normalizado = normalizarManifiestoImportado(datos);
+          var guardado = almacen.put(normalizado);
+          guardado.onsuccess = function () {
+            bitacora.put(construirRegistroBitacora(normalizado));
+            resultado.importados += 1;
+          };
+        };
+      });
+    });
+  }
+
   function marcarManifiestoSincronizado(folioDonacion) {
     if (!esTexto(folioDonacion)) {
       return Promise.reject(crearError('REGISTRO_INVALIDO', 'folioDonacion es obligatorio.'));
@@ -847,6 +925,7 @@
   DBHelper.obtenerBorradores = obtenerBorradores;
   DBHelper.obtenerPendientes = obtenerPendientes;
   DBHelper.obtenerSincronizados = obtenerSincronizados;
+  DBHelper.importarManifiestosSincronizados = importarManifiestosSincronizados;
   DBHelper.marcarManifiestoSincronizado = marcarManifiestoSincronizado;
   DBHelper.obtenerBitacoraAcopio = obtenerBitacoraAcopio;
   DBHelper.obtenerRegistroAcopio = obtenerRegistroAcopio;
