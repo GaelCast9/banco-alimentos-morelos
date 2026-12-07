@@ -14,7 +14,7 @@ Aplicación Web Progresiva (PWA) **Offline-First** desarrollada 100% en JavaScri
 
 | Caché | Recurso | Estrategia | Control de Frescura / Cuota |
 | :--- | :--- | :--- | :--- |
-| `ba-static-v3` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v3` para que instalaciones previas reciban `sync-core.js` y `sync-client.js`. |
+| `ba-static-v4` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v4` para que instalaciones previas reciban `reglas-negocio.js` (Módulo 4). |
 | `ba-catalogos-v1` | Catálogos (`cadenas-comerciales`, `recolectores`, `categorias-producto`) | **Cache First con TTL** | Cabecera personalizada `x-sw-timestamp` con vigencia de **24 horas** y respaldo offline si falla la red. |
 | `ba-manifiestos-v1` | Historial consolidado de manifiestos | **Network First con Fallback a Caché** | Cuota dinámica limitada a **30 manifiestos** con expulsión **FIFO**. |
 
@@ -33,7 +33,7 @@ Las escrituras resuelven su promesa en `tx.oncomplete`. Una solicitud `put()` o 
 
 `estatusSync` es la propiedad canónica del manifiesto. Estados: `en_carga` → `pendiente` → `sincronizado`. No hay marcha atrás. Un borrador admite lotes, evidencia y observaciones. `pendiente` queda cerrado para el integrante 3. `sincronizado` queda inmutable para las operaciones públicas del helper. Esa protección no impide que DevTools u otro código del mismo origen escriba directo en IndexedDB.
 
-Campos propuestos, pendientes de coordinar con los integrantes 3 y 4: `folioFisicoAnden`, `justificacionUbicacion` y `confirmacionCadenaFrio`. La bitácora guarda `folioDonacion`, `idSucursal`, `idRecolector`, `timestampCierre`, `timestampSincronizacion` y `lotes` (con pesos y estado sanitario ya calculados). La evidencia permanece solo en el manifiesto. Esta atomicidad es local: no garantiza un procesamiento remoto exactamente una vez.
+Campos coordinados con los integrantes 3 y 4: `folioFisicoAnden` y `justificacionUbicacion` (los guarda el Módulo 3) y `confirmacionCadenaFrio` (lo calcula el Módulo 4 al cerrar). La bitácora guarda `folioDonacion`, `idSucursal`, `idRecolector`, `timestampCierre`, `timestampSincronizacion` y `lotes` (con pesos y estado sanitario ya calculados). La evidencia permanece solo en el manifiesto. Esta atomicidad es local: no garantiza un procesamiento remoto exactamente una vez.
 
 `marcarManifiestoSincronizado(folio)` usa una sola transacción sobre `outbox_donaciones` y `bitacora_acopio`. Si cualquiera de las dos escrituras falla, no se confirma ninguna. Una segunda llamada con bitácora consistente es idempotente y conserva `timestampSincronizacion`. Una diferencia entre ambos almacenes se informa con `INCONSISTENCIA_BITACORA` y no se repara en silencio.
 
@@ -109,7 +109,7 @@ DBHelper.obtenerPendientes().then(function (pendientes) {
 });
 ```
 
-El envío HTTP y la sincronización viven en el Módulo 3 (`sync-core.js`, `sync-client.js` y `sw.js`), no en el helper. `marcarManifiestoSincronizado(folio)` se llama únicamente después de una respuesta remota satisfactoria. Si el envío falla, no se llama: el manifiesto sigue `pendiente`. El integrante 4 calcula pesos y estado sanitario antes de `agregarLote`, valida sus reglas antes de `cerrarManifiesto` y consulta `obtenerBitacoraAcopio()`. La geolocalización y la cámara ya aplican RN-01, RN-05 y RN-06 desde `geo-helper.js` y `camera-helper.js`; el semáforo sanitario, los pesos, la cadena de frío y el cierre siguen pendientes del Módulo 4.
+El envío HTTP y la sincronización viven en el Módulo 3 (`sync-core.js`, `sync-client.js` y `sw.js`), no en el helper. `marcarManifiestoSincronizado(folio)` se llama únicamente después de una respuesta remota satisfactoria. Si el envío falla, no se llama: el manifiesto sigue `pendiente`. El integrante 4 calcula pesos y estado sanitario antes de `agregarLote`, valida sus reglas antes de `cerrarManifiesto` y consulta `obtenerBitacoraAcopio()`. La geolocalización y la cámara ya aplican RN-01, RN-05 y RN-06 desde `geo-helper.js` y `camera-helper.js`; el semáforo sanitario, los pesos, la cadena de frío y el cierre los aplica el Módulo 4 desde `reglas-negocio.js`.
 
 Validación local en Chrome de escritorio, con perfil aislado: esquema de los cuatro almacenes, catálogos, borradores, transiciones, atomicidad entre outbox y bitácora, concurrencia en dos contextos, apertura bloqueada y recuperación con el servidor apagado. No se probó en Android ni en iPhone, ni se llenó el disco para provocar `QuotaExceededError`. La confirmación ejercitada fue la llamada local al helper, no un envío HTTP.
 
@@ -171,7 +171,7 @@ python3 -m http.server 8080
 
 ### Fuera de alcance de este módulo
 
-Las reglas sanitarias, los cálculos de peso, la cadena de frío, el cierre y el tablero del Módulo 4 quedan pendientes. El botón "Crear pendiente de prueba" es temporal y solo aparece con `?demo=1`.
+Las reglas sanitarias, los cálculos de peso, la cadena de frío, el cierre y el tablero se implementan en el Módulo 4. El botón "Crear pendiente de prueba" es temporal y solo aparece con `?demo=1`.
 
 ## Geolocalización y cámara (Módulo 3)
 
@@ -214,7 +214,7 @@ Los dos helpers son independientes del DOM y de la sincronización. Se cargan an
 2. La validación de ubicación se guarda en `coordenadasAnden`, `validacionUbicacion`, `folioFisicoAnden` y `justificacionUbicacion`.
 3. La evidencia comprimida se guarda en `evidenciaFotoBase64`.
 4. Al recargar la página se recupera el borrador `en_carga` más reciente y se restauran la evidencia, la justificación o el Plan B visibles.
-5. El cierre, el cambio a `pendiente` y las reglas del Módulo 4 quedan fuera de este bloque.
+5. El cierre, el cambio a `pendiente` y las reglas sanitarias se resuelven en el Módulo 4.
 
 Para el Módulo 4, el contrato es: leer `validacionUbicacion` y `evidenciaFotoBase64` del manifiesto antes de cerrar; si `validacionUbicacion === 'fuera_rango'`, exigir `justificacionUbicacion`; si es `manual_anden`, exigir `folioFisicoAnden`.
 
@@ -229,4 +229,78 @@ Para el Módulo 4, el contrato es: leer `validacionUbicacion` y `evidenciaFotoBa
 
 ## Reglas Sanitarias y de Negocio
 
-- **RN-01 a RN-07** *(por documentar – Integrantes 3 y 4)*
+| Regla | Descripción | Dónde se aplica |
+| :--- | :--- | :--- |
+| **RN-01** | Llegada al andén: precisión GPS ≤ 50 m y distancia ≤ 150 m (`en_anden`). Fuera de rango exige justificación (≥ 10 caracteres); sin GPS se usa el Plan B con folio físico (`manual_anden`). | `geo-helper.js` (Módulo 3); `reglas-negocio.js` la vuelve a exigir al cerrar |
+| **RN-02** | Semáforo de caducidad por lote según `diasMinimosVigencia` de la categoría: 🟢 `apto`, 🟡 `consumo_inmediato`, 🔴 `no_apto_caducado`. | `reglas-negocio.js` (Módulo 4) |
+| **RN-03** | Peso neto aprovechable = peso bruto − merma. La merma no puede superar al bruto. Un lote rojo se registra completo como merma (neto 0 kg). | `reglas-negocio.js` (Módulo 4) |
+| **RN-04** | Cadena de frío: si la categoría tiene `requiereRefrigeracion`, se debe confirmar la temperatura de transporte. Sin confirmación el lote queda 🔴 `no_apto_cadena_frio`. | `reglas-negocio.js` (Módulo 4) |
+| **RN-05** | Evidencia fotográfica para mermas mayores al 15 % del peso bruto del manifiesto o entregas sin donación. La foto se comprime a 800 px en JPEG 0.7. | Captura: `camera-helper.js` (Módulo 3). Obligatoriedad al cierre: `reglas-negocio.js` (Módulo 4) |
+| **RN-06** | Pre-permiso ético: GPS y cámara solo se activan tras confirmar el aviso; la cámara se apaga al capturar. | `geo-helper.js`, `camera-helper.js` y `app.js` (Módulo 3) |
+| **RN-07** | Cierre del manifiesto: ubicación validada (RN-01), observaciones (≥ 10 caracteres) si no hubo lotes, evidencia cuando aplique RN-05 y confirmación explícita. Después del cierre el manifiesto es inmutable (`pendiente`). | `reglas-negocio.js` y `app.js` (Módulo 4) |
+
+## Reglas de negocio, cierre y tablero de acopio (Módulo 4)
+
+El motor `reglas-negocio.js` vive en el namespace `ReglasNegocio` y usa `globalThis`, igual que `DBHelper`. No usa DOM, red, IndexedDB ni hardware: recibe datos y devuelve resultados, por lo que se prueba de forma aislada y también puede cargarse en un Service Worker con `importScripts`. No usa `async/await`. Se carga antes de `app.js` y forma parte del App Shell precacheado (`ba-static-v4`).
+
+### Semáforo sanitario (RN-02 y RN-04)
+
+Los días restantes se calculan con la fecha local del dispositivo (`fechaCaducidad − hoy`). Las condiciones se evalúan en este orden:
+
+| Condición | `estadoSanitario` | Semáforo | Efecto en pesos |
+| :--- | :--- | :--- | :--- |
+| Días restantes < 0 | `no_apto_caducado` | 🔴 Rojo | Todo el bruto es merma |
+| Categoría refrigerada sin confirmar cadena de frío | `no_apto_cadena_frio` | 🔴 Rojo | Todo el bruto es merma |
+| Días restantes < `diasMinimosVigencia` | `consumo_inmediato` | 🟡 Amarillo | Neto = bruto − merma |
+| En otro caso | `apto` | 🟢 Verde | Neto = bruto − merma |
+
+Un lote rojo no se rechaza: se registra como merma total para conservar la trazabilidad de lo que entregó cada tienda. El color nunca es la única señal: la interfaz siempre muestra el texto `VERDE`, `AMARILLO` o `ROJO` junto con el motivo.
+
+### Contrato público
+
+| Método | Devuelve | Uso |
+| :--- | :--- | :--- |
+| `calcularDiasRestantes(fecha, hoy?)` | número o `null` | Días entre hoy y `AAAA-MM-DD`. |
+| `requiereCadenaFrio(categoria)` | booleano | RN-04. |
+| `clasificarSemaforo({ fechaCaducidad, categoria, cadenaFrioConfirmada, hoy? })` | `{ estadoSanitario, semaforo, etiqueta, diasRestantes, motivo }` o `null` | RN-02 y RN-04. Vista previa en vivo. |
+| `calcularPesos(bruto, merma, estadoSanitario)` | `{ pesoBrutoKg, pesoMermaKg, pesoNetoAprovechableKg, porcentajeMerma, mermaTotal }` o `null` | RN-03, redondeo a 2 decimales. |
+| `evaluarLote(entrada, categoria, { hoy? })` | `{ valido, errores, lote, clasificacion, pesos }` | Valida y construye el lote listo para `DBHelper.agregarLote`. |
+| `resumirLotes(lotes)` | totales y conteo por semáforo | Resumen del borrador. |
+| `validarCierre(manifiesto, { observaciones, categorias })` | `{ valido, errores, resumen, requiereEvidencia, sinDonacion, confirmacionCadenaFrio }` | RN-07, antes de `DBHelper.cerrarManifiesto`. |
+| `consolidarAcopio(registros, { categorias, cadenas })` | `{ totales, porSemaforo, porCategoria, porCadena }` | Tablero de acopio. |
+| `calcularDistribucionEquitativa(porCategoria, comunidades)` | arreglo con `kgPorComunidad` y `remanenteKg` | Reparto equitativo por categoría. |
+
+Cada error tiene la forma `{ codigo, mensaje, campo }`. Ejemplos de `codigo`: `CATEGORIA_REQUERIDA`, `MERMA_MAYOR_A_BRUTO`, `CADUCIDAD_INVALIDA`, `UBICACION_REQUERIDA`, `JUSTIFICACION_REQUERIDA`, `FOLIO_FISICO_REQUERIDO`, `OBSERVACION_REQUERIDA` y `EVIDENCIA_REQUERIDA`. La interfaz los muestra en pantalla y marca los campos con `aria-invalid`.
+
+### Flujo en la interfaz
+
+1. **Captura de lotes:** al elegir la categoría aparece el checkbox de cadena de frío si aplica. El semáforo, el peso neto y el porcentaje de merma se recalculan mientras se escribe. Al agregar, el lote se valida con `evaluarLote` y se guarda con `DBHelper.agregarLote` en el borrador `en_carga`.
+2. **Lista del borrador:** cada lote muestra su semáforo, días restantes y pesos. Se puede eliminar con confirmación (`DBHelper.eliminarLote`). Al recargar la página los lotes se restauran junto con el resto del borrador.
+3. **Resumen de cierre:** la tarjeta 4 muestra los totales y los requisitos pendientes de RN-07 en tiempo real.
+4. **Cierre:** se relee el manifiesto desde IndexedDB y se ejecuta `validarCierre`. Si pasa, se pide confirmación y se llama `DBHelper.cerrarManifiesto(folio, { observacionesRecoleccion, confirmacionCadenaFrio })`. Después se programa la sincronización con `SyncClient.programarSiHayPendientes()` sin bloquear la interfaz y se limpia la vista para la siguiente sucursal.
+
+`confirmacionCadenaFrio` vale `null` si el manifiesto no tiene lotes refrigerados, `true` si todos se confirmaron y `false` si alguno se registró como `no_apto_cadena_frio`.
+
+### Tablero de acopio
+
+El tablero se consolida al abrir la pestaña, al pulsar **Actualizar**, después de cada cierre y con cada evento `sync-estado` de sincronización. Combina tres fuentes, sin duplicar folios:
+
+1. `data/manifiestos.json`: consolidado remoto con estrategia Network First y respaldo en caché.
+2. `DBHelper.obtenerBitacoraAcopio()`: manifiestos ya sincronizados desde este dispositivo.
+3. `DBHelper.obtenerPendientes()`: manifiestos cerrados que aún no se envían. Así el centro de acopio conoce el volumen antes de que regrese el camión, incluso sin conexión.
+
+Muestra:
+- manifiestos, lotes, cajas, kg netos aprovechables, kg de merma y porcentaje de merma;
+- conteo de lotes por semáforo;
+- **distribución equitativa por categoría**: el peso neto se divide entre el número de comunidades capturado, redondeando hacia abajo, y se informa el remanente y los kg de consumo inmediato, que deben repartirse primero;
+- **mermas por cadena comercial**, ordenadas de mayor a menor porcentaje, para la auditoría por tienda.
+
+### Pruebas sugeridas
+
+1. Elegir lácteos con caducidad en 5 días: el semáforo queda en rojo hasta confirmar la cadena de frío; después cambia a verde.
+2. Capturar un lote con fecha de ayer: queda rojo y todo su peso cuenta como merma.
+3. Capturar una merma mayor al peso bruto: el lote se rechaza con un mensaje en pantalla.
+4. Con más del 15 % de merma, intentar cerrar: se exige la evidencia fotográfica. Al capturarla, el resumen cambia a "Listo para cerrar".
+5. Validar el GPS y cerrar sin lotes: se exigen las observaciones y la evidencia.
+6. Recargar la página a mitad de la captura: los lotes del borrador se restauran.
+7. En Modo Avión, cerrar un manifiesto: aparece como pendiente en el Outbox y en el tablero. Al reconectar pasa a la bitácora sin duplicarse.

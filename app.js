@@ -228,6 +228,8 @@ function cargarCatalogosIniciales() {
       const mCat = document.getElementById('metrica-categorias');
       if (mSuc && cadenas.ok) mSuc.textContent = cadenas.datos.length;
       if (mCat && categorias.ok) mCat.textContent = categorias.datos.length;
+
+      guardarCatalogosNegocio(cadenas, categorias);
     })
     .catch((error) => {
       console.error('[App] Error cargando catálogos:', error);
@@ -392,6 +394,7 @@ function obtenerDatosSucursalSeleccionada() {
 }
 
 function actualizarEstadoBorrador() {
+  actualizarPanelBorrador();
   const etiqueta = document.getElementById('estado-borrador');
   if (!etiqueta) {
     return;
@@ -1173,6 +1176,811 @@ function inicializarHardware() {
   inicializarFlujoGPS();
   inicializarFlujoCamara();
 }
+
+// ---------------------------------------------------------------------------
+// Modulo 4: reglas sanitarias, captura de lotes, cierre y tablero de acopio
+// ---------------------------------------------------------------------------
+
+const catalogosNegocio = {
+  categorias: [],
+  cadenas: []
+};
+
+const TEXTO_SEMAFORO = {
+  verde: '● VERDE',
+  amarillo: '● AMARILLO',
+  rojo: '● ROJO',
+  sin_clasificar: '○ SIN CLASIFICAR'
+};
+
+const CAMPOS_FORMULARIO_LOTE = {
+  idCategoria: 'select-categoria',
+  descripcionProducto: 'input-descripcion',
+  cantidadCajas: 'input-cajas',
+  fechaCaducidad: 'input-caducidad',
+  pesoBrutoKg: 'input-peso-bruto',
+  pesoMermaKg: 'input-peso-merma'
+};
+
+let operacionLoteEnCurso = false;
+let cierreEnCurso = false;
+let solicitudTablero = 0;
+let ultimoConsolidado = null;
+
+function guardarCatalogosNegocio(cadenas, categorias) {
+  if (cadenas && cadenas.ok && Array.isArray(cadenas.datos)) {
+    catalogosNegocio.cadenas = cadenas.datos.slice();
+  }
+  if (categorias && categorias.ok && Array.isArray(categorias.datos)) {
+    catalogosNegocio.categorias = categorias.datos.slice();
+  }
+  actualizarVistaPreviaLote();
+  actualizarPanelBorrador();
+}
+
+function buscarCategoriaNegocio(idCategoria) {
+  if (!idCategoria) return null;
+  return catalogosNegocio.categorias.find(function (categoria) {
+    return categoria.idCategoria === idCategoria;
+  }) || null;
+}
+
+function nombreCategoriaNegocio(idCategoria) {
+  const categoria = buscarCategoriaNegocio(idCategoria);
+  return ReglasNegocio.formatearNombreCategoria(categoria ? categoria.nombreCategoria : idCategoria);
+}
+
+function formatearKg(valor) {
+  const numero = Number(valor);
+  const seguro = isFinite(numero) ? numero : 0;
+  return seguro.toLocaleString('es-MX', { maximumFractionDigits: 2 }) + ' kg';
+}
+
+function formatearPorcentaje(valor) {
+  const numero = Number(valor);
+  const seguro = isFinite(numero) ? numero : 0;
+  return seguro.toLocaleString('es-MX', { maximumFractionDigits: 1 }) + ' %';
+}
+
+function crearElemento(etiqueta, clase, texto) {
+  const elemento = document.createElement(etiqueta);
+  if (clase) elemento.className = clase;
+  if (texto != null) elemento.textContent = texto;
+  return elemento;
+}
+
+function crearChipSemaforo(semaforo) {
+  return crearElemento(
+    'span',
+    'semaforo-chip semaforo-' + semaforo,
+    TEXTO_SEMAFORO[semaforo] || TEXTO_SEMAFORO.sin_clasificar
+  );
+}
+
+// Muestra un texto o una lista de mensajes en un contenedor de estado.
+function mostrarMensajeNegocio(idElemento, contenido, tipo) {
+  const contenedor = document.getElementById(idElemento);
+  if (!contenedor) return;
+
+  contenedor.innerHTML = '';
+  contenedor.className = 'estado-texto' + (tipo ? ' ' + tipo : '');
+
+  if (!contenido || (Array.isArray(contenido) && !contenido.length)) {
+    contenedor.hidden = true;
+    return;
+  }
+
+  if (Array.isArray(contenido)) {
+    contenedor.appendChild(crearElemento('span', '', contenido[0]));
+    const lista = crearElemento('ul', 'lista-errores');
+    contenido.slice(1).forEach(function (mensaje) {
+      lista.appendChild(crearElemento('li', '', mensaje));
+    });
+    contenedor.appendChild(lista);
+  } else {
+    contenedor.textContent = contenido;
+  }
+  contenedor.hidden = false;
+}
+
+function valorCampo(idElemento) {
+  const campo = document.getElementById(idElemento);
+  return campo ? campo.value : '';
+}
+
+function leerEntradaLote() {
+  const checkFrio = document.getElementById('check-cadena-frio');
+  return {
+    idCategoria: valorCampo('select-categoria'),
+    descripcionProducto: valorCampo('input-descripcion'),
+    cantidadCajas: valorCampo('input-cajas'),
+    fechaCaducidad: valorCampo('input-caducidad'),
+    pesoBrutoKg: valorCampo('input-peso-bruto'),
+    pesoMermaKg: valorCampo('input-peso-merma'),
+    cadenaFrioConfirmada: Boolean(checkFrio && checkFrio.checked)
+  };
+}
+
+function marcarCamposInvalidos(errores) {
+  const camposConError = {};
+  (errores || []).forEach(function (error) {
+    if (error.campo) camposConError[error.campo] = true;
+  });
+
+  Object.keys(CAMPOS_FORMULARIO_LOTE).forEach(function (campo) {
+    const elemento = document.getElementById(CAMPOS_FORMULARIO_LOTE[campo]);
+    if (!elemento) return;
+    if (camposConError[campo]) {
+      elemento.setAttribute('aria-invalid', 'true');
+    } else {
+      elemento.removeAttribute('aria-invalid');
+    }
+  });
+
+  const primerError = (errores || []).find(function (error) {
+    return error.campo && CAMPOS_FORMULARIO_LOTE[error.campo];
+  });
+  if (primerError) {
+    const elemento = document.getElementById(CAMPOS_FORMULARIO_LOTE[primerError.campo]);
+    if (elemento) elemento.focus();
+  }
+}
+
+// RN-04: el checkbox de cadena de frio solo aparece si la categoria requiere refrigeracion.
+function actualizarCampoCadenaFrio(categoria) {
+  const campo = document.getElementById('campo-cadena-frio');
+  const check = document.getElementById('check-cadena-frio');
+  const requiere = ReglasNegocio.requiereCadenaFrio(categoria);
+
+  if (campo) campo.hidden = !requiere;
+  if (!requiere && check) check.checked = false;
+}
+
+function pintarSemaforoPreview(semaforo, texto) {
+  const preview = document.getElementById('semaforo-preview');
+  if (!preview) return;
+  preview.className = 'semaforo-preview' + (semaforo ? ' semaforo-' + semaforo : '');
+  preview.textContent = texto;
+}
+
+// RN-02 y RN-03 en vivo mientras se captura el lote.
+function actualizarVistaPreviaLote() {
+  if (!window.ReglasNegocio) return;
+
+  const entrada = leerEntradaLote();
+  const categoria = buscarCategoriaNegocio(entrada.idCategoria);
+  actualizarCampoCadenaFrio(categoria);
+
+  if (!categoria || !entrada.fechaCaducidad) {
+    pintarSemaforoPreview('', 'Semáforo sanitario: selecciona la categoría y la fecha de caducidad.');
+    return;
+  }
+
+  const clasificacion = ReglasNegocio.clasificarSemaforo({
+    fechaCaducidad: entrada.fechaCaducidad,
+    categoria: categoria,
+    cadenaFrioConfirmada: entrada.cadenaFrioConfirmada
+  });
+
+  if (!clasificacion) {
+    pintarSemaforoPreview('', 'La fecha de caducidad no es válida.');
+    return;
+  }
+
+  let texto = TEXTO_SEMAFORO[clasificacion.semaforo] + ' · ' + clasificacion.etiqueta + '. ' +
+    clasificacion.motivo;
+  const pesos = ReglasNegocio.calcularPesos(
+    entrada.pesoBrutoKg,
+    entrada.pesoMermaKg,
+    clasificacion.estadoSanitario
+  );
+
+  if (pesos) {
+    texto += ' Neto aprovechable: ' + formatearKg(pesos.pesoNetoAprovechableKg) +
+      ' · Merma: ' + formatearKg(pesos.pesoMermaKg) +
+      ' (' + formatearPorcentaje(pesos.porcentajeMerma) + ').';
+  } else if (entrada.pesoBrutoKg !== '') {
+    texto += ' Revisa los pesos: el bruto debe ser mayor a 0 kg y la merma no puede superarlo.';
+  }
+
+  pintarSemaforoPreview(clasificacion.semaforo, texto);
+}
+
+function limpiarFormularioLote() {
+  const valores = {
+    'input-descripcion': '',
+    'input-cajas': '1',
+    'input-caducidad': '',
+    'input-peso-bruto': '',
+    'input-peso-merma': '0'
+  };
+  Object.keys(valores).forEach(function (id) {
+    const campo = document.getElementById(id);
+    if (campo) campo.value = valores[id];
+  });
+
+  const check = document.getElementById('check-cadena-frio');
+  if (check) check.checked = false;
+
+  marcarCamposInvalidos([]);
+  actualizarVistaPreviaLote();
+}
+
+function agregarLoteDesdeFormulario(evento) {
+  evento.preventDefault();
+  if (operacionLoteEnCurso || !window.ReglasNegocio) return;
+
+  const entrada = leerEntradaLote();
+  const categoria = buscarCategoriaNegocio(entrada.idCategoria);
+  const evaluacion = ReglasNegocio.evaluarLote(entrada, categoria);
+
+  if (!evaluacion.valido) {
+    marcarCamposInvalidos(evaluacion.errores);
+    mostrarMensajeNegocio(
+      'estado-lote',
+      ['Revisa el lote antes de agregarlo:'].concat(evaluacion.errores.map(function (error) {
+        return error.mensaje;
+      })),
+      'error'
+    );
+    return;
+  }
+
+  if (!window.DBHelper || typeof DBHelper.agregarLote !== 'function') {
+    mostrarMensajeNegocio('estado-lote', 'El almacenamiento local no está disponible.', 'error');
+    return;
+  }
+
+  const boton = document.getElementById('btn-agregar-lote');
+  operacionLoteEnCurso = true;
+  if (boton) boton.disabled = true;
+  marcarCamposInvalidos([]);
+
+  asegurarBorradorActivo()
+    .then(function (manifiesto) {
+      return DBHelper.agregarLote(manifiesto.folioDonacion, evaluacion.lote);
+    })
+    .then(function (manifiesto) {
+      borradorActivo = manifiesto;
+      actualizarEstadoBorrador();
+      limpiarFormularioLote();
+
+      const clasificacion = evaluacion.clasificacion;
+      mostrarMensajeNegocio(
+        'estado-lote',
+        'Lote agregado: ' + evaluacion.lote.descripcionProducto + ' · ' +
+          TEXTO_SEMAFORO[clasificacion.semaforo] + ' ' + clasificacion.etiqueta +
+          ' · neto ' + formatearKg(evaluacion.lote.pesoNetoAprovechableKg) + '.',
+        clasificacion.semaforo === 'rojo' ? 'alerta' : 'exito'
+      );
+    })
+    .catch(function (error) {
+      mostrarMensajeNegocio(
+        'estado-lote',
+        error && error.message ? error.message : 'No se pudo agregar el lote.',
+        'error'
+      );
+    })
+    .finally(function () {
+      operacionLoteEnCurso = false;
+      if (boton) boton.disabled = false;
+    });
+}
+
+function renderizarLotesBorrador() {
+  const lista = document.getElementById('lista-lotes-borrador');
+  if (!lista || !window.ReglasNegocio) return;
+
+  lista.innerHTML = '';
+  const lotes = borradorActivo && borradorActivo.estatusSync === 'en_carga' && Array.isArray(borradorActivo.lotes)
+    ? borradorActivo.lotes
+    : [];
+
+  if (!lotes.length) {
+    lista.appendChild(crearElemento('li', 'item-vacio', 'Aún no hay lotes agregados en borrador.'));
+    return;
+  }
+
+  lotes.forEach(function (lote) {
+    const info = ReglasNegocio.obtenerInfoEstado(lote.estadoSanitario);
+    const dias = ReglasNegocio.calcularDiasRestantes(lote.fechaCaducidad);
+    const item = crearElemento('li', 'lote-item borde-' + info.semaforo);
+
+    const encabezado = crearElemento('div', 'lote-encabezado');
+    encabezado.appendChild(crearChipSemaforo(info.semaforo));
+    encabezado.appendChild(crearElemento('strong', '', lote.descripcionProducto || 'Producto sin descripción'));
+    item.appendChild(encabezado);
+
+    let textoCaducidad = 'caduca ' + (lote.fechaCaducidad || 'sin fecha');
+    if (dias !== null) {
+      textoCaducidad += dias < 0
+        ? ' (caducado hace ' + Math.abs(dias) + ' d)'
+        : ' (' + dias + ' d restantes)';
+    }
+
+    item.appendChild(crearElemento(
+      'p',
+      'lote-detalle',
+      nombreCategoriaNegocio(lote.idCategoria) + ' · ' + (lote.cantidadCajas || 0) + ' caja(s) · ' +
+        textoCaducidad + ' · ' + info.etiqueta
+    ));
+    item.appendChild(crearElemento(
+      'p',
+      'lote-detalle',
+      'Bruto ' + formatearKg(lote.pesoBrutoKg) + ' · Merma ' + formatearKg(lote.pesoMermaKg) +
+        ' · Neto ' + formatearKg(lote.pesoNetoAprovechableKg)
+    ));
+
+    const botonEliminar = crearElemento('button', 'btn btn-peligro btn-chico', 'Eliminar lote');
+    botonEliminar.type = 'button';
+    botonEliminar.dataset.idLote = lote.idLote;
+    item.appendChild(botonEliminar);
+
+    lista.appendChild(item);
+  });
+}
+
+function eliminarLoteBorrador(idLote) {
+  if (!borradorActivo || borradorActivo.estatusSync !== 'en_carga' || operacionLoteEnCurso) return;
+
+  const lote = (borradorActivo.lotes || []).find(function (item) {
+    return item.idLote === idLote;
+  });
+  const descripcion = lote ? lote.descripcionProducto : idLote;
+  if (!window.confirm('¿Eliminar el lote "' + descripcion + '" del borrador?')) return;
+
+  operacionLoteEnCurso = true;
+  DBHelper.eliminarLote(borradorActivo.folioDonacion, idLote)
+    .then(function (manifiesto) {
+      borradorActivo = manifiesto;
+      actualizarEstadoBorrador();
+      mostrarMensajeNegocio('estado-lote', 'Lote eliminado: ' + descripcion + '.', '');
+    })
+    .catch(function (error) {
+      mostrarMensajeNegocio(
+        'estado-lote',
+        error && error.message ? error.message : 'No se pudo eliminar el lote.',
+        'error'
+      );
+    })
+    .finally(function () {
+      operacionLoteEnCurso = false;
+    });
+}
+
+// Resumen del borrador y requisitos pendientes de RN-07 antes del cierre.
+function actualizarResumenCierre() {
+  const contenedor = document.getElementById('resumen-cierre');
+  if (!contenedor || !window.ReglasNegocio) return;
+
+  // Un error de cierre anterior deja de ser vigente cuando cambia el borrador.
+  const estadoCierre = document.getElementById('estado-cierre');
+  if (estadoCierre && estadoCierre.classList.contains('error')) {
+    mostrarMensajeNegocio('estado-cierre', '', '');
+  }
+
+  contenedor.innerHTML = '';
+  if (!borradorActivo || borradorActivo.estatusSync !== 'en_carga') {
+    contenedor.textContent = 'Sin borrador activo. Valida la llegada o agrega un lote para iniciar.';
+    return;
+  }
+
+  const validacion = ReglasNegocio.validarCierre(borradorActivo, {
+    observaciones: valorCampo('input-observaciones'),
+    categorias: catalogosNegocio.categorias
+  });
+  const resumen = validacion.resumen;
+
+  contenedor.appendChild(crearElemento(
+    'p',
+    'resumen-linea',
+    resumen.totalLotes + ' lote(s) · ' + resumen.totalCajas + ' caja(s) · Neto ' +
+      formatearKg(resumen.pesoNetoAprovechableKg) + ' · Merma ' + formatearKg(resumen.pesoMermaKg) +
+      ' (' + formatearPorcentaje(resumen.porcentajeMerma) + ')'
+  ));
+
+  const evidencia = validacion.requiereEvidencia
+    ? (borradorActivo.evidenciaFotoBase64 ? 'requerida y capturada' : 'requerida')
+    : (borradorActivo.evidenciaFotoBase64 ? 'capturada (opcional)' : 'no requerida');
+  contenedor.appendChild(crearElemento(
+    'p',
+    'resumen-linea',
+    'Ubicación: ' + (borradorActivo.validacionUbicacion || 'sin validar') + ' · Evidencia: ' + evidencia
+  ));
+
+  if (validacion.valido) {
+    contenedor.appendChild(crearElemento('p', 'requisito-ok', '✔ Listo para cerrar y firmar.'));
+    return;
+  }
+
+  contenedor.appendChild(crearElemento('p', 'requisito-pendiente', 'Pendiente antes de cerrar:'));
+  const lista = crearElemento('ul', 'lista-errores');
+  validacion.errores.forEach(function (error) {
+    lista.appendChild(crearElemento('li', 'requisito-pendiente', error.mensaje));
+  });
+  contenedor.appendChild(lista);
+}
+
+function actualizarPanelBorrador() {
+  renderizarLotesBorrador();
+  actualizarResumenCierre();
+}
+
+// Deja la vista de recoleccion lista para la siguiente sucursal.
+function reiniciarRecoleccionTrasCierre() {
+  borradorActivo = null;
+
+  if (window.CameraHelper) {
+    CameraHelper.detenerCamara(document.getElementById('visor-camara'));
+  }
+  controlesCamaraActiva(false);
+
+  const preview = document.getElementById('preview-evidencia');
+  if (preview) {
+    preview.removeAttribute('src');
+    preview.hidden = true;
+  }
+  const btnPrepararCamara = document.getElementById('btn-preparar-camara');
+  if (btnPrepararCamara) btnPrepararCamara.textContent = 'Solicitar Acceso a Cámara';
+  mostrarEstadoCamara('Cámara inactiva.', '');
+
+  mostrarBloque('aviso-permiso-camara', false);
+  mostrarBloque('aviso-permiso-gps', false);
+  mostrarBloque('bloque-plan-b-gps', false);
+  mostrarBloque('bloque-justificacion-gps', false);
+  mostrarEstadoGps('Ubicación sin validar.', '');
+
+  ['input-folio-anden', 'input-justificacion-ubicacion', 'input-observaciones', 'select-sucursal']
+    .forEach(function (id) {
+      const campo = document.getElementById(id);
+      if (campo) campo.value = '';
+    });
+
+  limpiarFormularioLote();
+  mostrarMensajeNegocio('estado-lote', '', '');
+  actualizarEstadoBorrador();
+}
+
+// RN-07: valida, confirma y cierra el manifiesto (en_carga -> pendiente).
+function cerrarManifiestoActual() {
+  if (cierreEnCurso || !window.ReglasNegocio) return;
+
+  if (!borradorActivo || borradorActivo.estatusSync !== 'en_carga') {
+    mostrarMensajeNegocio(
+      'estado-cierre',
+      'No hay un borrador en carga. Valida la llegada o agrega un lote antes de cerrar.',
+      'error'
+    );
+    return;
+  }
+
+  const boton = document.getElementById('btn-cerrar-manifiesto');
+  const observaciones = valorCampo('input-observaciones').trim();
+  const folio = borradorActivo.folioDonacion;
+
+  cierreEnCurso = true;
+  if (boton) boton.disabled = true;
+  mostrarMensajeNegocio('estado-cierre', 'Validando reglas de cierre...', '');
+
+  DBHelper.obtenerManifiesto(folio)
+    .then(function (manifiesto) {
+      if (!manifiesto) {
+        throw crearErrorApp('MANIFIESTO_NO_ENCONTRADO', 'No se encontró el manifiesto ' + folio + ' en IndexedDB.');
+      }
+
+      const validacion = ReglasNegocio.validarCierre(manifiesto, {
+        observaciones: observaciones,
+        categorias: catalogosNegocio.categorias
+      });
+
+      if (!validacion.valido) {
+        mostrarMensajeNegocio(
+          'estado-cierre',
+          ['No se puede cerrar todavía:'].concat(validacion.errores.map(function (error) {
+            return error.mensaje;
+          })),
+          'error'
+        );
+        return null;
+      }
+
+      const resumen = validacion.resumen;
+      const confirmado = window.confirm(
+        '¿Cerrar y firmar el manifiesto ' + folio + '?\n\n' +
+        resumen.totalLotes + ' lote(s) · Neto ' + formatearKg(resumen.pesoNetoAprovechableKg) +
+        ' · Merma ' + formatearKg(resumen.pesoMermaKg) + ' (' + formatearPorcentaje(resumen.porcentajeMerma) + ')\n\n' +
+        'Después del cierre ya no se podrá modificar.'
+      );
+      if (!confirmado) {
+        mostrarMensajeNegocio('estado-cierre', 'Cierre cancelado. El borrador sigue en carga.', '');
+        return null;
+      }
+
+      return DBHelper.cerrarManifiesto(folio, {
+        observacionesRecoleccion: observaciones,
+        confirmacionCadenaFrio: validacion.confirmacionCadenaFrio
+      }).then(function () {
+        reiniciarRecoleccionTrasCierre();
+        mostrarMensajeNegocio(
+          'estado-cierre',
+          'Manifiesto ' + folio + ' cerrado y pendiente de sincronizar. Se enviará automáticamente al haber conexión.',
+          'exito'
+        );
+        cargarBandejaOutbox();
+        actualizarTablero();
+        // El envio puede tardar (respaldo online en Safari/iOS): no bloquea el siguiente cierre.
+        if (window.SyncClient && typeof SyncClient.programarSiHayPendientes === 'function') {
+          SyncClient.programarSiHayPendientes();
+        }
+        return null;
+      });
+    })
+    .catch(function (error) {
+      mostrarMensajeNegocio(
+        'estado-cierre',
+        error && error.message ? error.message : 'No se pudo cerrar el manifiesto.',
+        'error'
+      );
+    })
+    .finally(function () {
+      cierreEnCurso = false;
+      if (boton) boton.disabled = false;
+    });
+}
+
+// Tablero: consolidado remoto (Network First) + bitacora local + pendientes del outbox.
+function obtenerConsolidadoRemoto() {
+  return fetch('./data/manifiestos.json')
+    .then(function (respuesta) {
+      return respuesta.ok ? respuesta.json() : [];
+    })
+    .then(function (datos) {
+      return Array.isArray(datos) ? datos : [];
+    })
+    .catch(function () {
+      return [];
+    });
+}
+
+function leerLocalSeguro(nombreMetodo) {
+  if (!window.DBHelper || typeof DBHelper[nombreMetodo] !== 'function') {
+    return Promise.resolve([]);
+  }
+  return DBHelper[nombreMetodo]().catch(function (error) {
+    console.warn('[App] No se pudo leer ' + nombreMetodo + ':', error && error.codigo ? error.codigo : error);
+    return [];
+  });
+}
+
+function obtenerRegistrosAcopio() {
+  return Promise.all([
+    obtenerConsolidadoRemoto(),
+    leerLocalSeguro('obtenerBitacoraAcopio'),
+    leerLocalSeguro('obtenerPendientes')
+  ]).then(function (resultados) {
+    const porFolio = {};
+    const origen = { remotos: 0, bitacora: 0, pendientes: 0 };
+
+    resultados[0].forEach(function (manifiesto) {
+      if (!manifiesto || !manifiesto.folioDonacion || manifiesto.estatusSync === 'en_carga') return;
+      porFolio[manifiesto.folioDonacion] = Object.assign({}, manifiesto, { estatusSync: 'sincronizado' });
+      origen.remotos += 1;
+    });
+    resultados[1].forEach(function (registro) {
+      if (!registro || !registro.folioDonacion) return;
+      porFolio[registro.folioDonacion] = Object.assign({}, registro, { estatusSync: 'sincronizado' });
+      origen.bitacora += 1;
+    });
+    resultados[2].forEach(function (manifiesto) {
+      if (!manifiesto || !manifiesto.folioDonacion) return;
+      porFolio[manifiesto.folioDonacion] = Object.assign({}, manifiesto, { estatusSync: 'pendiente' });
+      origen.pendientes += 1;
+    });
+
+    return {
+      registros: Object.keys(porFolio).map(function (folio) {
+        return porFolio[folio];
+      }),
+      origen: origen
+    };
+  });
+}
+
+function asignarTexto(idElemento, texto) {
+  const elemento = document.getElementById(idElemento);
+  if (elemento) elemento.textContent = texto;
+}
+
+function obtenerComunidades() {
+  const valor = Math.floor(Number(valorCampo('input-comunidades')));
+  return isFinite(valor) && valor >= 1 ? Math.min(valor, 500) : 1;
+}
+
+function renderizarDistribucion() {
+  const lista = document.getElementById('lista-distribucion');
+  if (!lista || !ultimoConsolidado) return;
+
+  lista.innerHTML = '';
+  if (ultimoConsolidado.totales.pesoNetoAprovechableKg <= 0) {
+    lista.appendChild(crearElemento('li', 'item-vacio', 'Sin kilos aprovechables para distribuir todavía.'));
+    return;
+  }
+
+  const comunidades = obtenerComunidades();
+  ReglasNegocio.calcularDistribucionEquitativa(ultimoConsolidado.porCategoria, comunidades)
+    .forEach(function (categoria) {
+      const item = crearElemento('li', 'fila-distribucion');
+      const encabezado = crearElemento('div', 'fila-encabezado');
+      encabezado.appendChild(crearElemento(
+        'strong',
+        '',
+        categoria.nombre + (categoria.requiereRefrigeracion ? ' ❄' : '')
+      ));
+      encabezado.appendChild(crearElemento(
+        'span',
+        '',
+        formatearKg(categoria.pesoNetoAprovechableKg) + ' · ' + formatearPorcentaje(categoria.porcentajeDelTotal)
+      ));
+      item.appendChild(encabezado);
+
+      const barra = crearElemento('div', 'barra');
+      barra.setAttribute('role', 'presentation');
+      const relleno = crearElemento('div', 'barra-relleno');
+      relleno.style.width = Math.min(categoria.porcentajeDelTotal, 100) + '%';
+      barra.appendChild(relleno);
+      item.appendChild(barra);
+
+      let detalle = formatearKg(categoria.kgPorComunidad) + ' por comunidad (' + comunidades + ')';
+      if (categoria.remanenteKg > 0) {
+        detalle += ' · remanente ' + formatearKg(categoria.remanenteKg);
+      }
+      if (categoria.netoConsumoInmediatoKg > 0) {
+        detalle += ' · consumo inmediato ' + formatearKg(categoria.netoConsumoInmediatoKg);
+      }
+      item.appendChild(crearElemento('p', 'lote-detalle', detalle));
+      lista.appendChild(item);
+    });
+}
+
+function renderizarMermasPorCadena() {
+  const lista = document.getElementById('lista-mermas-cadena');
+  if (!lista || !ultimoConsolidado) return;
+
+  lista.innerHTML = '';
+  if (!ultimoConsolidado.porCadena.length) {
+    lista.appendChild(crearElemento('li', 'item-vacio', 'Sin manifiestos cerrados todavía.'));
+    return;
+  }
+
+  ultimoConsolidado.porCadena.forEach(function (cadena) {
+    const item = crearElemento('li', 'fila-distribucion');
+    const encabezado = crearElemento('div', 'fila-encabezado');
+    encabezado.appendChild(crearElemento('strong', '', cadena.nombre));
+    encabezado.appendChild(crearElemento('span', '', formatearPorcentaje(cadena.porcentajeMerma) + ' merma'));
+    item.appendChild(encabezado);
+
+    const barra = crearElemento('div', 'barra');
+    barra.setAttribute('role', 'presentation');
+    const relleno = crearElemento('div', 'barra-relleno barra-merma');
+    relleno.style.width = Math.min(cadena.porcentajeMerma, 100) + '%';
+    barra.appendChild(relleno);
+    item.appendChild(barra);
+
+    item.appendChild(crearElemento(
+      'p',
+      'lote-detalle',
+      cadena.manifiestos + ' manifiesto(s) · ' + cadena.lotes + ' lote(s) · Bruto ' +
+        formatearKg(cadena.pesoBrutoKg) + ' · Merma ' + formatearKg(cadena.pesoMermaKg) +
+        ' · Neto ' + formatearKg(cadena.pesoNetoAprovechableKg)
+    ));
+    lista.appendChild(item);
+  });
+}
+
+function renderizarTablero(consolidado, origen) {
+  const totales = consolidado.totales;
+
+  asignarTexto('metrica-manifiestos', String(totales.manifiestos));
+  asignarTexto(
+    'metrica-manifiestos-detalle',
+    totales.pendientes + ' pendientes de envío · ' + totales.sinDonacion + ' sin donación'
+  );
+  asignarTexto('metrica-lotes', String(totales.lotes));
+  asignarTexto('metrica-lotes-detalle', totales.cajas + ' cajas');
+  asignarTexto('metrica-kg-neto', formatearKg(totales.pesoNetoAprovechableKg));
+  asignarTexto('metrica-kg-bruto', 'de ' + formatearKg(totales.pesoBrutoKg) + ' brutos');
+  asignarTexto('metrica-kg-merma', formatearKg(totales.pesoMermaKg));
+  asignarTexto('metrica-porcentaje-merma', formatearPorcentaje(totales.porcentajeMerma) + ' del peso bruto');
+  asignarTexto('semaforo-total-verde', String(consolidado.porSemaforo.verde));
+  asignarTexto('semaforo-total-amarillo', String(consolidado.porSemaforo.amarillo));
+  asignarTexto('semaforo-total-rojo', String(consolidado.porSemaforo.rojo));
+
+  const hora = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+  asignarTexto(
+    'estado-tablero',
+    'Fuentes: ' + origen.remotos + ' consolidado(s) remoto(s) · ' + origen.bitacora +
+      ' en bitácora local · ' + origen.pendientes + ' pendiente(s) · actualizado ' + hora
+  );
+
+  renderizarDistribucion();
+  renderizarMermasPorCadena();
+}
+
+function actualizarTablero() {
+  if (!window.ReglasNegocio) return Promise.resolve(null);
+
+  solicitudTablero += 1;
+  const solicitud = solicitudTablero;
+  asignarTexto('estado-tablero', 'Consolidando acopio...');
+
+  return obtenerRegistrosAcopio()
+    .then(function (resultado) {
+      if (solicitud !== solicitudTablero) return null;
+      ultimoConsolidado = ReglasNegocio.consolidarAcopio(resultado.registros, catalogosNegocio);
+      renderizarTablero(ultimoConsolidado, resultado.origen);
+      return ultimoConsolidado;
+    })
+    .catch(function (error) {
+      console.error('[App] No se pudo consolidar el tablero:', error);
+      if (solicitud === solicitudTablero) {
+        asignarTexto('estado-tablero', 'No se pudo consolidar el acopio.');
+      }
+      return null;
+    });
+}
+
+function inicializarModuloNegocio() {
+  if (!window.ReglasNegocio) {
+    pintarSemaforoPreview('', 'El motor de reglas sanitarias no está disponible.');
+    return;
+  }
+
+  const formulario = document.getElementById('form-lote');
+  if (formulario) {
+    formulario.addEventListener('submit', agregarLoteDesdeFormulario);
+    formulario.addEventListener('input', actualizarVistaPreviaLote);
+    formulario.addEventListener('change', actualizarVistaPreviaLote);
+  }
+
+  const listaLotes = document.getElementById('lista-lotes-borrador');
+  if (listaLotes) {
+    listaLotes.addEventListener('click', function (evento) {
+      const boton = evento.target.closest('[data-id-lote]');
+      if (boton) eliminarLoteBorrador(boton.dataset.idLote);
+    });
+  }
+
+  const observaciones = document.getElementById('input-observaciones');
+  if (observaciones) observaciones.addEventListener('input', actualizarResumenCierre);
+
+  const btnCerrar = document.getElementById('btn-cerrar-manifiesto');
+  if (btnCerrar) btnCerrar.addEventListener('click', cerrarManifiestoActual);
+
+  const btnTablero = document.getElementById('btn-actualizar-tablero');
+  if (btnTablero) btnTablero.addEventListener('click', actualizarTablero);
+
+  const inputComunidades = document.getElementById('input-comunidades');
+  if (inputComunidades) inputComunidades.addEventListener('input', renderizarDistribucion);
+
+  document.querySelectorAll('.tab-btn').forEach(function (boton) {
+    boton.addEventListener('click', function () {
+      if (boton.getAttribute('data-vista') === 'vista-tablero') {
+        actualizarTablero();
+      }
+    });
+  });
+
+  document.addEventListener('sync-estado', function (evento) {
+    const tipo = evento.detail && evento.detail.tipo;
+    if (tipo === 'MANIFIESTO_SINCRONIZADO' || tipo === 'SYNC_RESUMEN' || tipo === 'SYNC_FINALIZADO') {
+      actualizarTablero();
+    }
+  });
+
+  actualizarVistaPreviaLote();
+}
+
+inicializarModuloNegocio();
 
 // Arranque inicial
 inicializarHardware();

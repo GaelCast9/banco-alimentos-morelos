@@ -2,7 +2,7 @@
 importScripts('./db-helper.js', './sync-core.js');
 
 // Configuracion de caches, TTL (24h) y limite FIFO (30)
-const CACHE_STATIC = 'ba-static-v3';
+const CACHE_STATIC = 'ba-static-v4';
 const CACHE_CATALOGOS = 'ba-catalogos-v1';
 const CACHE_MANIFIESTOS = 'ba-manifiestos-v1';
 
@@ -27,6 +27,7 @@ const APP_SHELL_FILES = [
   './sync-client.js',
   './geo-helper.js',
   './camera-helper.js',
+  './reglas-negocio.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
