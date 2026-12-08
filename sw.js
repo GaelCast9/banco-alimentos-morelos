@@ -2,7 +2,7 @@
 importScripts('./db-helper.js', './sync-core.js');
 
 // Configuracion de caches, TTL (24h) y limite FIFO (30)
-const CACHE_STATIC = 'ba-static-v5';
+const CACHE_STATIC = 'ba-static-v6';
 const CACHE_CATALOGOS = 'ba-catalogos-v1';
 const CACHE_MANIFIESTOS = 'ba-manifiestos-v1';
 

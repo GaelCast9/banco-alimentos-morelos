@@ -1,4 +1,4 @@
-// camera-helper.js - Modulo reutilizable de camara y compresion (Vanilla JS, sin async/await)
+// camera-helper.js - Camara y compresion reutilizable (Vanilla JS, sin async/await)
 (function (contextoGlobal) {
   var CameraHelper = contextoGlobal.CameraHelper || {};
 
@@ -18,51 +18,30 @@
     return error;
   }
 
-  function etiquetaModo(modo) {
-    return modo === 'user' ? 'Frontal' : 'Trasera';
-  }
+  function crearErrorCamara(error) {
+    var nombre = error && error.name;
+    var codigo = 'CAMARA_ERROR';
+    var mensaje = 'No fue posible acceder a la cámara' +
+      (error && error.message ? ': ' + error.message : '.');
 
-  function codigoDesdeErrorCamara(error) {
-    if (!error) {
-      return 'CAMARA_ERROR';
+    if (nombre === 'NotAllowedError' ||
+        nombre === 'PermissionDeniedError' ||
+        nombre === 'SecurityError') {
+      codigo = 'CAMARA_PERMISO_DENEGADO';
+      mensaje = 'Permiso de cámara denegado. Habilítalo en los ajustes del navegador.';
+    } else if (nombre === 'NotFoundError' || nombre === 'DevicesNotFoundError') {
+      codigo = 'CAMARA_NO_DETECTADA';
+      mensaje = 'No se detectó una cámara disponible en este dispositivo.';
+    } else if (nombre === 'NotReadableError' || nombre === 'TrackStartError') {
+      codigo = 'CAMARA_EN_USO';
+      mensaje = 'La cámara está siendo usada por otra aplicación o no puede iniciarse.';
+    } else if (nombre === 'OverconstrainedError' ||
+               nombre === 'ConstraintNotSatisfiedError') {
+      codigo = 'CAMARA_RESTRICCION';
+      mensaje = 'Este dispositivo no soporta la cámara solicitada.';
     }
-    if (error.name === 'NotAllowedError' ||
-        error.name === 'PermissionDeniedError' ||
-        error.name === 'SecurityError') {
-      return 'CAMARA_PERMISO_DENEGADO';
-    }
-    if (error.name === 'NotFoundError' ||
-        error.name === 'DevicesNotFoundError') {
-      return 'CAMARA_NO_DETECTADA';
-    }
-    if (error.name === 'NotReadableError' ||
-        error.name === 'TrackStartError') {
-      return 'CAMARA_EN_USO';
-    }
-    if (error.name === 'OverconstrainedError' ||
-        error.name === 'ConstraintNotSatisfiedError') {
-      return 'CAMARA_RESTRICCION';
-    }
-    return 'CAMARA_ERROR';
-  }
 
-  function traducirErrorCamara(error) {
-    if (!error) {
-      return 'Ocurrió un error inesperado al acceder a la cámara.';
-    }
-    switch (codigoDesdeErrorCamara(error)) {
-      case 'CAMARA_PERMISO_DENEGADO':
-        return 'Permiso de cámara denegado. Habilítalo en los ajustes del navegador para capturar la evidencia.';
-      case 'CAMARA_NO_DETECTADA':
-        return 'No se detectó una cámara disponible en este dispositivo.';
-      case 'CAMARA_EN_USO':
-        return 'La cámara está siendo usada por otra aplicación o no puede iniciarse en este momento.';
-      case 'CAMARA_RESTRICCION':
-        return 'Este dispositivo no soporta la cámara solicitada.';
-      default:
-        return 'No fue posible acceder a la cámara' +
-          (error.message ? ': ' + error.message : '.');
-    }
+    return crearError(codigo, mensaje, error);
   }
 
   function consultarEstadoPermisoCamara() {
@@ -86,33 +65,21 @@
   }
 
   function detenerCamara(videoEl) {
-    var detuvo = false;
-
     if (streamActivo) {
-      var pistas = typeof streamActivo.getTracks === 'function'
-        ? streamActivo.getTracks()
-        : [];
-      pistas.forEach(function (track) {
+      streamActivo.getTracks().forEach(function (track) {
         try {
           track.stop();
         } catch (error) {
-          // Una pista ya cerrada no debe impedir apagar las demás.
+          // Una pista ya cerrada no impide apagar las demás.
         }
       });
       streamActivo = null;
-      detuvo = true;
     }
 
-    if (videoEl && 'srcObject' in videoEl) {
-      try {
-        videoEl.srcObject = null;
-      } catch (error) {
-        // El visor pudo haber sido removido del DOM.
-      }
+    if (videoEl) {
+      videoEl.srcObject = null;
       videoEl.hidden = true;
     }
-
-    return detuvo;
   }
 
   function iniciarCamara(modo, videoEl) {
@@ -126,16 +93,14 @@
         typeof navigator.mediaDevices.getUserMedia !== 'function') {
       return Promise.reject(crearError(
         'CAMARA_NO_SOPORTADA',
-        'Este navegador no soporta el acceso a la cámara o la app no está bajo HTTPS.'
+        'Este navegador no soporta la cámara o la app no está bajo HTTPS.'
       ));
     }
 
-    var restricciones = {
+    return navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: modoSolicitado } },
       audio: false
-    };
-
-    return navigator.mediaDevices.getUserMedia(restricciones)
+    })
       .then(function (stream) {
         streamActivo = stream;
         modoActual = modoSolicitado;
@@ -143,11 +108,10 @@
         if (videoEl) {
           videoEl.srcObject = stream;
           videoEl.hidden = false;
-
           var reproduccion = videoEl.play();
           if (reproduccion && typeof reproduccion.catch === 'function') {
             reproduccion.catch(function () {
-              // El visor se mantiene con el stream; el usuario puede capturar cuando haya imagen.
+              // El visor conserva el stream aunque la reproducción se retrase.
             });
           }
         }
@@ -155,25 +119,17 @@
         return {
           stream: stream,
           modo: modoActual,
-          etiqueta: etiquetaModo(modoActual)
+          etiqueta: modoActual === 'user' ? 'Frontal' : 'Trasera'
         };
       })
       .catch(function (error) {
         detenerCamara(videoEl);
-        if (error && error.codigo) {
-          throw error;
-        }
-        throw crearError(
-          codigoDesdeErrorCamara(error),
-          traducirErrorCamara(error),
-          error
-        );
+        throw error && error.codigo ? error : crearErrorCamara(error);
       });
   }
 
   function alternarCamara(videoEl) {
-    var nuevoModo = modoActual === 'environment' ? 'user' : 'environment';
-    return iniciarCamara(nuevoModo, videoEl);
+    return iniciarCamara(modoActual === 'environment' ? 'user' : 'environment', videoEl);
   }
 
   function estimarBytesDesdeDataUrl(dataUrl) {
@@ -192,17 +148,11 @@
   }
 
   function capturarYComprimir(videoEl, canvasEl, opcionesPersonalizadas) {
-    var opciones = {
+    var opciones = Object.assign({
       anchoMaximo: ANCHO_MAXIMO_DEFECTO,
       calidad: CALIDAD_JPEG_DEFECTO,
       tipo: TIPO_IMAGEN_DEFECTO
-    };
-
-    if (opcionesPersonalizadas && typeof opcionesPersonalizadas === 'object') {
-      Object.keys(opcionesPersonalizadas).forEach(function (clave) {
-        opciones[clave] = opcionesPersonalizadas[clave];
-      });
-    }
+    }, opcionesPersonalizadas || {});
 
     return new Promise(function (resolve, reject) {
       if (!videoEl) {
@@ -214,42 +164,35 @@
         return;
       }
 
+      var anchoOriginal = Number(videoEl.videoWidth);
+      var altoOriginal = Number(videoEl.videoHeight);
+      if (!isFinite(anchoOriginal) || !isFinite(altoOriginal) ||
+          anchoOriginal <= 0 || altoOriginal <= 0) {
+        reject(crearError(
+          'CAMARA_SIN_IMAGEN',
+          'La cámara todavía no tiene imagen. Espera un momento y vuelve a capturar.'
+        ));
+        return;
+      }
+
+      var anchoMaximo = Number(opciones.anchoMaximo);
+      if (!isFinite(anchoMaximo) || anchoMaximo <= 0) {
+        anchoMaximo = ANCHO_MAXIMO_DEFECTO;
+      }
+
+      var escala = Math.min(1, anchoMaximo / anchoOriginal);
+      var ancho = Math.max(1, Math.round(anchoOriginal * escala));
+      var alto = Math.max(1, Math.round(altoOriginal * escala));
+
       try {
-        var anchoOriginal = Number(videoEl.videoWidth);
-        var altoOriginal = Number(videoEl.videoHeight);
-
-        if (!isFinite(anchoOriginal) || !isFinite(altoOriginal) ||
-            anchoOriginal <= 0 || altoOriginal <= 0) {
-          reject(crearError(
-            'CAMARA_SIN_IMAGEN',
-            'La cámara todavía no tiene imagen. Espera un momento y vuelve a capturar.'
-          ));
-          return;
-        }
-
-        var anchoMaximo = Number(opciones.anchoMaximo);
-        if (!isFinite(anchoMaximo) || anchoMaximo <= 0) {
-          anchoMaximo = ANCHO_MAXIMO_DEFECTO;
-        }
-
-        var escala = Math.min(1, anchoMaximo / anchoOriginal);
-        var ancho = Math.max(1, Math.round(anchoOriginal * escala));
-        var alto = Math.max(1, Math.round(altoOriginal * escala));
-
         canvasEl.width = ancho;
         canvasEl.height = alto;
-
         var contexto = canvasEl.getContext('2d');
-        if (!contexto) {
-          reject(crearError('CAMARA_CAPTURA_FALLIDA', 'No fue posible preparar el canvas de compresión.'));
-          return;
-        }
-
         contexto.drawImage(videoEl, 0, 0, ancho, alto);
 
         var dataUrl = canvasEl.toDataURL(opciones.tipo, opciones.calidad);
         if (typeof dataUrl !== 'string' || dataUrl.indexOf('data:image/jpeg') !== 0) {
-          reject(crearError('CAMARA_CAPTURA_FALLIDA', 'El navegador no pudo generar la imagen JPEG comprimida.'));
+          reject(crearError('CAMARA_CAPTURA_FALLIDA', 'El navegador no pudo generar la imagen JPEG.'));
           return;
         }
 
@@ -257,10 +200,6 @@
           dataUrl: dataUrl,
           ancho: ancho,
           alto: alto,
-          anchoOriginal: anchoOriginal,
-          altoOriginal: altoOriginal,
-          tipo: opciones.tipo,
-          calidad: opciones.calidad,
           bytesAproximados: estimarBytesDesdeDataUrl(dataUrl)
         });
       } catch (error) {
@@ -272,7 +211,6 @@
   function capturarEvidencia(videoEl, canvasEl, opcionesPersonalizadas) {
     return capturarYComprimir(videoEl, canvasEl, opcionesPersonalizadas)
       .then(function (evidencia) {
-        // La camara se libera inmediatamente despues de capturar la evidencia.
         detenerCamara(videoEl);
         return evidencia;
       });
@@ -282,22 +220,13 @@
     return Boolean(streamActivo);
   }
 
-  function obtenerModoActual() {
-    return modoActual;
-  }
-
-  CameraHelper.ANCHO_MAXIMO_DEFECTO = ANCHO_MAXIMO_DEFECTO;
-  CameraHelper.CALIDAD_JPEG_DEFECTO = CALIDAD_JPEG_DEFECTO;
   CameraHelper.consultarEstadoPermisoCamara = consultarEstadoPermisoCamara;
   CameraHelper.iniciarCamara = iniciarCamara;
   CameraHelper.alternarCamara = alternarCamara;
   CameraHelper.detenerCamara = detenerCamara;
-  CameraHelper.detenerCamaraActiva = detenerCamara;
   CameraHelper.capturarYComprimir = capturarYComprimir;
   CameraHelper.capturarEvidencia = capturarEvidencia;
-  CameraHelper.estimarBytesDesdeDataUrl = estimarBytesDesdeDataUrl;
   CameraHelper.estaActiva = estaActiva;
-  CameraHelper.obtenerModoActual = obtenerModoActual;
 
   contextoGlobal.CameraHelper = CameraHelper;
 })(typeof globalThis !== 'undefined' ? globalThis : window);

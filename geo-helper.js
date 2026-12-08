@@ -1,4 +1,4 @@
-// geo-helper.js - Modulo reutilizable de geolocalizacion (Vanilla JS, sin async/await)
+// geo-helper.js - Geolocalizacion reutilizable (Vanilla JS, sin async/await)
 (function (contextoGlobal) {
   var GeoHelper = contextoGlobal.GeoHelper || {};
 
@@ -23,36 +23,15 @@
     return error;
   }
 
-  function codigoDesdeErrorNativo(error) {
-    if (!error) {
-      return 'GEO_ERROR';
-    }
-    if (error.code === 1) {
-      return 'GEO_PERMISO_DENEGADO';
-    }
-    if (error.code === 2) {
-      return 'GEO_POSICION_NO_DISPONIBLE';
-    }
-    if (error.code === 3) {
-      return 'GEO_TIMEOUT';
-    }
-    return 'GEO_ERROR';
-  }
-
-  function traducirErrorGeolocalizacion(error) {
-    if (!error) {
-      return 'Ocurrió un error inesperado al consultar la ubicación.';
-    }
-    switch (error.code) {
-      case 1:
-        return 'Permiso de ubicación denegado. Puedes validar la llegada con el folio físico del Plan B.';
-      case 2:
-        return 'No fue posible determinar tu ubicación (señal GPS o Wi-Fi no disponible). Usa el Plan B manual.';
-      case 3:
-        return 'Se agotó el tiempo de espera intentando obtener las coordenadas. Usa el Plan B manual.';
-      default:
-        return 'Ocurrió un error inesperado al consultar la ubicación. Usa el Plan B manual.';
-    }
+  function crearErrorGeolocalizacion(error) {
+    var mapa = {
+      1: ['GEO_PERMISO_DENEGADO', 'Permiso de ubicación denegado. Usa el folio físico del Plan B.'],
+      2: ['GEO_POSICION_NO_DISPONIBLE', 'No fue posible determinar tu ubicación. Usa el Plan B manual.'],
+      3: ['GEO_TIMEOUT', 'Se agotó el tiempo de espera del GPS. Usa el Plan B manual.']
+    };
+    var datos = (error && mapa[error.code]) ||
+      ['GEO_ERROR', 'Ocurrió un error inesperado al consultar la ubicación.'];
+    return crearError(datos[0], datos[1], error);
   }
 
   function consultarEstadoPermisoGeo() {
@@ -84,47 +63,30 @@
         return;
       }
 
-      var opciones = {};
-      Object.keys(OPCIONES_DEFECTO).forEach(function (clave) {
-        opciones[clave] = OPCIONES_DEFECTO[clave];
-      });
-      if (opcionesPersonalizadas && typeof opcionesPersonalizadas === 'object') {
-        Object.keys(opcionesPersonalizadas).forEach(function (clave) {
-          opciones[clave] = opcionesPersonalizadas[clave];
-        });
-      }
+      var opciones = Object.assign({}, OPCIONES_DEFECTO, opcionesPersonalizadas || {});
 
       try {
         navigator.geolocation.getCurrentPosition(
           function (posicion) {
-            try {
-              var coords = posicion && posicion.coords;
-              if (!coords ||
-                  !isFinite(coords.latitude) ||
-                  !isFinite(coords.longitude)) {
-                reject(crearError(
-                  'GEO_POSICION_INVALIDA',
-                  'La ubicación recibida no contiene coordenadas válidas.'
-                ));
-                return;
-              }
-
-              resolve({
-                latitud: coords.latitude,
-                longitud: coords.longitude,
-                precisionMetros: isFinite(coords.accuracy) ? Math.round(coords.accuracy) : null,
-                timestamp: posicion.timestamp
-              });
-            } catch (error) {
-              reject(crearError('GEO_POSICION_INVALIDA', 'No fue posible interpretar la ubicación recibida.', error));
+            var coords = posicion && posicion.coords;
+            if (!coords ||
+                coords.latitude == null || !isFinite(coords.latitude) ||
+                coords.longitude == null || !isFinite(coords.longitude)) {
+              reject(crearError('GEO_POSICION_INVALIDA', 'La ubicación recibida no contiene coordenadas válidas.'));
+              return;
             }
+
+            resolve({
+              latitud: coords.latitude,
+              longitud: coords.longitude,
+              precisionMetros: coords.accuracy != null && isFinite(coords.accuracy)
+                ? Math.round(coords.accuracy)
+                : null,
+              timestamp: posicion.timestamp
+            });
           },
           function (error) {
-            reject(crearError(
-              codigoDesdeErrorNativo(error),
-              traducirErrorGeolocalizacion(error),
-              error
-            ));
+            reject(crearErrorGeolocalizacion(error));
           },
           opciones
         );
@@ -151,11 +113,8 @@
 
     var diferenciaLatitud = aRadianes(latitud2 - latitud1);
     var diferenciaLongitud = aRadianes(longitud2 - longitud1);
-    var radianesLatitud1 = aRadianes(latitud1);
-    var radianesLatitud2 = aRadianes(latitud2);
-
     var a = Math.sin(diferenciaLatitud / 2) * Math.sin(diferenciaLatitud / 2) +
-      Math.cos(radianesLatitud1) * Math.cos(radianesLatitud2) *
+      Math.cos(aRadianes(latitud1)) * Math.cos(aRadianes(latitud2)) *
       Math.sin(diferenciaLongitud / 2) * Math.sin(diferenciaLongitud / 2);
     var c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
@@ -164,7 +123,7 @@
 
   function describirPrecision(precisionMetros) {
     var precision = Number(precisionMetros);
-    if (!isFinite(precision)) {
+    if (precisionMetros == null || !isFinite(precision)) {
       return 'Precisión desconocida';
     }
     return precision < UMBRAL_PRECISION_ALTA_METROS
@@ -174,8 +133,8 @@
 
   function validarLlegadaAnden(sucursal, opcionesPersonalizadas) {
     if (!sucursal ||
-        !isFinite(Number(sucursal.latitudAnden)) ||
-        !isFinite(Number(sucursal.longitudAnden))) {
+        sucursal.latitudAnden == null || !isFinite(Number(sucursal.latitudAnden)) ||
+        sucursal.longitudAnden == null || !isFinite(Number(sucursal.longitudAnden))) {
       return Promise.reject(crearError(
         'SUCURSAL_INVALIDA',
         'La sucursal no tiene coordenadas de andén válidas.'
@@ -193,56 +152,50 @@
           ubicacion.latitud,
           ubicacion.longitud
         );
-        var coordenadasAnden = {
-          lat: ubicacion.latitud,
-          lng: ubicacion.longitud,
-          precisionMetros: ubicacion.precisionMetros
+        var base = {
+          distanciaMetros: distanciaMetros,
+          precisionMetros: ubicacion.precisionMetros,
+          coordenadasAnden: {
+            lat: ubicacion.latitud,
+            lng: ubicacion.longitud,
+            precisionMetros: ubicacion.precisionMetros
+          },
+          etiquetaPrecision: describirPrecision(ubicacion.precisionMetros)
         };
-        var etiquetaPrecision = describirPrecision(ubicacion.precisionMetros);
 
-        if (!isFinite(Number(ubicacion.precisionMetros)) ||
+        if (ubicacion.precisionMetros == null ||
+            !isFinite(Number(ubicacion.precisionMetros)) ||
             Number(ubicacion.precisionMetros) > PRECISION_MAXIMA_METROS) {
-          return {
+          return Object.assign(base, {
             validacionUbicacion: 'manual_anden',
-            distanciaMetros: distanciaMetros,
-            precisionMetros: ubicacion.precisionMetros,
-            coordenadasAnden: coordenadasAnden,
             requiereJustificacion: false,
             requierePlanB: true,
             motivo: 'precision_insuficiente',
-            etiquetaPrecision: etiquetaPrecision,
-            mensaje: 'La precisión de ' + (ubicacion.precisionMetros == null ? 'la lectura' : ubicacion.precisionMetros + ' m') +
+            mensaje: 'La precisión de ' +
+              (ubicacion.precisionMetros == null ? 'la lectura' : ubicacion.precisionMetros + ' m') +
               ' supera el máximo de ' + PRECISION_MAXIMA_METROS +
               ' m. Usa el folio físico de acceso como Plan B.'
-          };
+          });
         }
 
         if (distanciaMetros != null && distanciaMetros > RADIO_ANDEN_METROS) {
-          return {
+          return Object.assign(base, {
             validacionUbicacion: 'fuera_rango',
-            distanciaMetros: distanciaMetros,
-            precisionMetros: ubicacion.precisionMetros,
-            coordenadasAnden: coordenadasAnden,
             requiereJustificacion: true,
             requierePlanB: false,
             motivo: 'fuera_de_rango',
-            etiquetaPrecision: etiquetaPrecision,
             mensaje: 'La unidad está a ' + distanciaMetros +
               ' m del andén, fuera del radio de ' + RADIO_ANDEN_METROS + ' m.'
-          };
+          });
         }
 
-        return {
+        return Object.assign(base, {
           validacionUbicacion: 'en_anden',
-          distanciaMetros: distanciaMetros,
-          precisionMetros: ubicacion.precisionMetros,
-          coordenadasAnden: coordenadasAnden,
           requiereJustificacion: false,
           requierePlanB: false,
           motivo: 'dentro_de_rango',
-          etiquetaPrecision: etiquetaPrecision,
           mensaje: 'Llegada validada dentro del radio del andén.'
-        };
+        });
       })
       .catch(function (error) {
         return {
@@ -292,15 +245,8 @@
     });
   }
 
-  GeoHelper.RADIO_ANDEN_METROS = RADIO_ANDEN_METROS;
-  GeoHelper.PRECISION_MAXIMA_METROS = PRECISION_MAXIMA_METROS;
-  GeoHelper.UMBRAL_PRECISION_ALTA_METROS = UMBRAL_PRECISION_ALTA_METROS;
-  GeoHelper.LONGITUD_MINIMA_JUSTIFICACION = LONGITUD_MINIMA_JUSTIFICACION;
-  GeoHelper.traducirErrorGeolocalizacion = traducirErrorGeolocalizacion;
   GeoHelper.consultarEstadoPermisoGeo = consultarEstadoPermisoGeo;
   GeoHelper.obtenerUbicacionActual = obtenerUbicacionActual;
-  GeoHelper.calcularDistanciaMetros = calcularDistanciaMetros;
-  GeoHelper.describirPrecision = describirPrecision;
   GeoHelper.validarLlegadaAnden = validarLlegadaAnden;
   GeoHelper.validarPlanB = validarPlanB;
   GeoHelper.validarJustificacion = validarJustificacion;
