@@ -282,27 +282,64 @@ function poblarSelectCategorias(categorias) {
   });
 }
 
-// Carga de historial de manifiestos (Network First + FIFO)
+// Carga de historial de manifiestos (Network First + FIFO + sincronizados locales)
 function cargarHistorialManifiestos() {
   const estado = document.getElementById('estado-historial');
   const lista = document.getElementById('lista-historial-manifiestos');
   if (estado) estado.textContent = 'Consultando manifiestos...';
 
-  return fetch('./data/manifiestos.json')
+  const promesaRemotos = fetch('./data/manifiestos.json')
     .then((respuesta) => {
       if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
       return respuesta.json();
     })
-    .then((manifiestos) => {
+    .then((datos) => ({ ok: true, datos: Array.isArray(datos) ? datos : [] }))
+    .catch((error) => ({ ok: false, datos: [], error: error }));
+
+  const promesaSincronizados = (window.DBHelper && typeof DBHelper.obtenerSincronizados === 'function')
+    ? DBHelper.obtenerSincronizados().catch(() => [])
+    : Promise.resolve([]);
+
+  return Promise.all([promesaRemotos, promesaSincronizados])
+    .then((resultados) => {
+      const remotos = resultados[0];
+      const sincronizados = Array.isArray(resultados[1]) ? resultados[1].slice() : [];
+
+      if (!remotos.ok && !sincronizados.length) {
+        throw remotos.error || new Error('Sin datos disponibles');
+      }
+
+      sincronizados.sort((a, b) => {
+        const fechaA = String((a && (a.timestampSincronizacion || a.timestampCierre)) || '');
+        const fechaB = String((b && (b.timestampSincronizacion || b.timestampCierre)) || '');
+        return fechaB.localeCompare(fechaA);
+      });
+
+      const vistos = {};
+      const consolidados = [];
+
+      sincronizados.forEach((m) => {
+        if (!m || !m.folioDonacion || vistos[m.folioDonacion]) return;
+        vistos[m.folioDonacion] = true;
+        consolidados.push(m);
+      });
+
+      remotos.datos.forEach((m) => {
+        if (!m || !m.folioDonacion || vistos[m.folioDonacion]) return;
+        vistos[m.folioDonacion] = true;
+        consolidados.push(m);
+      });
+
       if (estado) {
-        estado.textContent = `Se cargaron ${manifiestos.length} manifiestos consolidados.`;
+        estado.textContent = `Se cargaron ${consolidados.length} manifiestos consolidados.`;
       }
       if (!lista) return;
       lista.innerHTML = '';
 
-      manifiestos.forEach((m) => {
+      consolidados.forEach((m) => {
         const li = document.createElement('li');
-        li.textContent = `${m.folioDonacion} | Sucursal: ${m.idSucursal} | Lotes: ${m.lotes.length} | Estado: ${m.estatusSync}`;
+        const cantidadLotes = m.lotes ? m.lotes.length : 0;
+        li.textContent = `${m.folioDonacion} | Sucursal: ${m.idSucursal} | Lotes: ${cantidadLotes} | Estado: ${m.estatusSync || 'sincronizado'}`;
         lista.appendChild(li);
       });
     })
@@ -2043,6 +2080,7 @@ document.getElementById('btn-recargar-historial').addEventListener('click', () =
 document.querySelectorAll('.tab-btn').forEach((boton) => {
   boton.addEventListener('click', () => {
     if (boton.getAttribute('data-vista') === 'vista-historial') {
+      cargarHistorialManifiestos();
       cargarBandejaOutbox();
     }
   });
@@ -2117,6 +2155,7 @@ document.addEventListener('sync-estado', (evento) => {
       mensaje.tipo === 'SYNC_RESUMEN' ||
       mensaje.tipo === 'SYNC_FINALIZADO') {
     cargarBandejaOutbox();
+    cargarHistorialManifiestos();
   }
 });
 
