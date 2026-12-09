@@ -34,17 +34,6 @@
     'timestampCierre'
   ];
 
-  var CAMPOS_LOTE = [
-    'idCategoria',
-    'descripcionProducto',
-    'cantidadCajas',
-    'pesoBrutoKg',
-    'pesoMermaKg',
-    'pesoNetoAprovechableKg',
-    'fechaCaducidad',
-    'estadoSanitario'
-  ];
-
   var conexionActiva = null;
   var aperturaEnCurso = null;
 
@@ -101,14 +90,9 @@
     return prefijo + aleatorio;
   }
 
-  function conexionVigente(db) {
-    if (!db) {
-      return false;
-    }
-    try {
-      return db.objectStoreNames.length >= 0;
-    } catch (error) {
-      return false;
+  function olvidarConexion(db) {
+    if (conexionActiva === db) {
+      conexionActiva = null;
     }
   }
 
@@ -145,10 +129,9 @@
   }
 
   function abrirDB() {
-    if (conexionVigente(conexionActiva)) {
+    if (conexionActiva) {
       return Promise.resolve(conexionActiva);
     }
-    conexionActiva = null;
 
     if (aperturaEnCurso) {
       return aperturaEnCurso;
@@ -190,22 +173,16 @@
       solicitud.onsuccess = function (evento) {
         var db = evento.target.result;
         db.onversionchange = function () {
+          olvidarConexion(db);
           db.close();
-          if (conexionActiva === db) {
-            conexionActiva = null;
-          }
         };
         db.onclose = function () {
-          if (conexionActiva === db) {
-            conexionActiva = null;
-          }
+          olvidarConexion(db);
         };
 
         var cerrarNativo = db.close.bind(db);
         db.close = function () {
-          if (conexionActiva === db) {
-            conexionActiva = null;
-          }
+          olvidarConexion(db);
           return cerrarNativo();
         };
 
@@ -251,6 +228,9 @@
         try {
           transaccion = db.transaction(almacenes, 'readwrite');
         } catch (error) {
+          if (error && error.name === 'InvalidStateError') {
+            olvidarConexion(db);
+          }
           rechazar(error);
           return;
         }
@@ -314,6 +294,9 @@
         try {
           transaccion = db.transaction(almacen, 'readonly');
         } catch (error) {
+          if (error && error.name === 'InvalidStateError') {
+            olvidarConexion(db);
+          }
           rechazar(error);
           return;
         }
@@ -588,24 +571,6 @@
     });
   }
 
-  function actualizarLote(folioDonacion, idLote, cambios) {
-    if (!esTexto(idLote)) {
-      return Promise.reject(crearError('REGISTRO_INVALIDO', 'idLote es obligatorio.'));
-    }
-    var errorClaves = clavesNoPermitidas(cambios, CAMPOS_LOTE);
-    if (errorClaves) {
-      return Promise.reject(errorClaves);
-    }
-
-    return modificarBorrador(folioDonacion, function (manifiesto) {
-      var indice = buscarIndiceLote(manifiesto.lotes, idLote);
-      if (indice === -1) {
-        throw crearError('LOTE_NO_ENCONTRADO', 'El lote ' + idLote + ' no está en el manifiesto.');
-      }
-      aplicarCambios(manifiesto.lotes[indice], cambios, CAMPOS_LOTE);
-    });
-  }
-
   function eliminarLote(folioDonacion, idLote) {
     if (!esTexto(idLote)) {
       return Promise.reject(crearError('REGISTRO_INVALIDO', 'idLote es obligatorio.'));
@@ -644,12 +609,6 @@
       return almacen.get(folioDonacion);
     }).then(function (manifiesto) {
       return manifiesto || null;
-    });
-  }
-
-  function obtenerManifiestos() {
-    return leer(ALMACEN_OUTBOX, function (almacen) {
-      return almacen.getAll();
     });
   }
 
@@ -772,17 +731,6 @@
     });
   }
 
-  function obtenerRegistroAcopio(folioDonacion) {
-    if (!esTexto(folioDonacion)) {
-      return Promise.reject(crearError('REGISTRO_INVALIDO', 'folioDonacion es obligatorio.'));
-    }
-    return leer(ALMACEN_BITACORA, function (almacen) {
-      return almacen.get(folioDonacion);
-    }).then(function (registro) {
-      return registro || null;
-    });
-  }
-
   function guardarCadenasTiendas(cadenas) {
     return guardarCatalogo(ALMACEN_CADENAS, cadenas, 'idSucursal');
   }
@@ -814,42 +762,25 @@
     });
   }
 
-  function obtenerCategoriaAlimento(idCategoria) {
-    if (!esTexto(idCategoria)) {
-      return Promise.reject(crearError('REGISTRO_INVALIDO', 'idCategoria es obligatorio.'));
-    }
-    return leer(ALMACEN_CATEGORIAS, function (almacen) {
-      return almacen.get(idCategoria);
-    }).then(function (categoria) {
-      return categoria || null;
-    });
-  }
-
   DBHelper.NOMBRE_DB = NOMBRE_DB;
   DBHelper.VERSION_DB = VERSION_DB;
-  DBHelper.ESTADOS_SYNC = ESTADOS_SYNC.slice();
   DBHelper.abrirDB = abrirDB;
   DBHelper.guardarCadenasTiendas = guardarCadenasTiendas;
   DBHelper.obtenerCadenasTiendas = obtenerCadenasTiendas;
   DBHelper.obtenerCadenaTienda = obtenerCadenaTienda;
   DBHelper.guardarCategoriasAlimento = guardarCategoriasAlimento;
   DBHelper.obtenerCategoriasAlimento = obtenerCategoriasAlimento;
-  DBHelper.obtenerCategoriaAlimento = obtenerCategoriaAlimento;
   DBHelper.crearManifiesto = crearManifiesto;
   DBHelper.actualizarBorrador = actualizarBorrador;
   DBHelper.agregarLote = agregarLote;
-  DBHelper.actualizarLote = actualizarLote;
   DBHelper.eliminarLote = eliminarLote;
   DBHelper.cerrarManifiesto = cerrarManifiesto;
   DBHelper.obtenerManifiesto = obtenerManifiesto;
-  DBHelper.obtenerManifiestos = obtenerManifiestos;
-  DBHelper.obtenerManifiestosPorEstado = obtenerManifiestosPorEstado;
   DBHelper.obtenerBorradores = obtenerBorradores;
   DBHelper.obtenerPendientes = obtenerPendientes;
   DBHelper.obtenerSincronizados = obtenerSincronizados;
   DBHelper.marcarManifiestoSincronizado = marcarManifiestoSincronizado;
   DBHelper.obtenerBitacoraAcopio = obtenerBitacoraAcopio;
-  DBHelper.obtenerRegistroAcopio = obtenerRegistroAcopio;
 
   contextoGlobal.DBHelper = DBHelper;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

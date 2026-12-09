@@ -49,20 +49,15 @@ Los recolectores siguen en Cache API. Si la red y la caché no entregan cadenas 
 | `obtenerCadenaTienda(idSucursal)` | registro o `null` | — | `REGISTRO_INVALIDO` |
 | `guardarCategoriasAlimento(categorias)` | arreglo guardado | — | `REGISTRO_INVALIDO` |
 | `obtenerCategoriasAlimento()` | arreglo | — | error de lectura |
-| `obtenerCategoriaAlimento(idCategoria)` | registro o `null` | — | `REGISTRO_INVALIDO` |
 | `crearManifiesto(datos)` | manifiesto `en_carga` | crea `en_carga` | `FOLIO_DUPLICADO`, `REGISTRO_INVALIDO` |
 | `actualizarBorrador(folio, cambios)` | manifiesto | solo `en_carga` | `ESTADO_INVALIDO`, `PROPIEDAD_NO_PERMITIDA` |
 | `agregarLote(folio, lote)` | manifiesto | solo `en_carga` | `LOTE_DUPLICADO`, `ESTADO_INVALIDO` |
-| `actualizarLote(folio, idLote, cambios)` | manifiesto | solo `en_carga` | `LOTE_NO_ENCONTRADO`, `ESTADO_INVALIDO` |
 | `eliminarLote(folio, idLote)` | manifiesto | solo `en_carga` | `LOTE_NO_ENCONTRADO`, `ESTADO_INVALIDO` |
 | `cerrarManifiesto(folio, datosCierre)` | manifiesto `pendiente` | `en_carga` → `pendiente` | `ESTADO_INVALIDO`, `PROPIEDAD_NO_PERMITIDA` |
 | `obtenerManifiesto(folio)` | manifiesto o `null` | todos | `REGISTRO_INVALIDO` |
-| `obtenerManifiestos()` | arreglo | todos | error de lectura |
-| `obtenerManifiestosPorEstado(estatus)` | arreglo | estado indicado | `ESTADO_INVALIDO` |
-| `obtenerBorradores()` / `obtenerPendientes()` / `obtenerSincronizados()` | arreglo filtrado por índice | `en_carga`, `pendiente` o `sincronizado` | error de lectura |
+| `obtenerBorradores()` / `obtenerPendientes()` / `obtenerSincronizados()` | arreglo filtrado por el índice `estatusSync` | `en_carga`, `pendiente` o `sincronizado` | error de lectura |
 | `marcarManifiestoSincronizado(folio)` | `{ idempotente, manifiesto, registro }` | `pendiente` → `sincronizado` | `ESTADO_INVALIDO`, `INCONSISTENCIA_BITACORA` |
 | `obtenerBitacoraAcopio()` | arreglo | — | error de lectura |
-| `obtenerRegistroAcopio(folio)` | registro o `null` | — | `REGISTRO_INVALIDO` |
 
 `CUOTA_EXCEDIDA` puede aparecer en cualquier escritura. El helper no borra pendientes para liberar espacio.
 
