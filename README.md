@@ -14,7 +14,7 @@ Aplicación Web Progresiva (PWA) **Offline-First** desarrollada 100% en JavaScri
 
 | Caché | Recurso | Estrategia | Control de Frescura / Cuota |
 | :--- | :--- | :--- | :--- |
-| `ba-static-v6` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v6` para propagar el refactor de `geo-helper.js` y `camera-helper.js`. |
+| `ba-static-v7` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v7` para propagar la simplificación de `app.js` del Módulo 3. |
 | `ba-catalogos-v1` | Catálogos (`cadenas-comerciales`, `recolectores`, `categorias-producto`) | **Cache First con TTL** | Cabecera personalizada `x-sw-timestamp` con vigencia de **24 horas** y respaldo offline si falla la red. |
 | `ba-manifiestos-v1` | Historial consolidado de manifiestos | **Network First con Fallback a Caché** | Cuota dinámica limitada a **30 manifiestos** con expulsión **FIFO**. |
 
