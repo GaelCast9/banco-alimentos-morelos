@@ -351,7 +351,9 @@ function cargarHistorialManifiestos() {
 }
 
 // ---------------------------------------------------------------------------
-// Modulo 3: geolocalizacion, camara y borrador de recoleccion
+// ---------------------------------------------------------------------------
+// Modulo 3: soporte compartido del borrador y lectura de sucursal
+// (El Modulo 4 consume estas funciones; conservar nombres y contrato.)
 // ---------------------------------------------------------------------------
 
 let borradorActivo = null;
@@ -363,6 +365,10 @@ function crearErrorApp(codigo, mensaje) {
   return error;
 }
 
+function registrarErrorApp(contexto, error) {
+  console.error('[App] ' + contexto + ':', error && error.codigo ? error.codigo : error);
+}
+
 function obtenerIdSeleccionado(idElemento) {
   const select = document.getElementById(idElemento);
   return select ? select.value : '';
@@ -370,23 +376,16 @@ function obtenerIdSeleccionado(idElemento) {
 
 function obtenerOpcionSeleccionada(idElemento) {
   const select = document.getElementById(idElemento);
-  if (!select || !select.value) {
-    return null;
-  }
-  return select.options[select.selectedIndex] || null;
+  return select && select.value ? select.options[select.selectedIndex] || null : null;
 }
 
 function obtenerDatosSucursalSeleccionadaSync() {
   const idSucursal = obtenerIdSeleccionado('select-sucursal');
-  if (!idSucursal) {
-    return null;
-  }
-
   const opcion = obtenerOpcionSeleccionada('select-sucursal');
   const latitud = opcion ? Number(opcion.dataset.latitudAnden) : NaN;
   const longitud = opcion ? Number(opcion.dataset.longitudAnden) : NaN;
 
-  if (!isFinite(latitud) || !isFinite(longitud)) {
+  if (!idSucursal || !isFinite(latitud) || !isFinite(longitud)) {
     return null;
   }
 
@@ -412,22 +411,22 @@ function obtenerDatosSucursalSeleccionada() {
     return Promise.resolve(sucursalSync);
   }
 
-  if (window.DBHelper && typeof DBHelper.obtenerCadenaTienda === 'function') {
-    return DBHelper.obtenerCadenaTienda(idSucursal).then(function (cadena) {
-      if (!cadena) {
-        throw crearErrorApp(
-          'SUCURSAL_NO_ENCONTRADA',
-          'No se encontraron los datos de la sucursal seleccionada.'
-        );
-      }
-      return cadena;
-    });
+  if (!window.DBHelper || typeof DBHelper.obtenerCadenaTienda !== 'function') {
+    return Promise.reject(crearErrorApp(
+      'SUCURSAL_SIN_COORDENADAS',
+      'La sucursal seleccionada no tiene coordenadas de andén.'
+    ));
   }
 
-  return Promise.reject(crearErrorApp(
-    'SUCURSAL_SIN_COORDENADAS',
-    'La sucursal seleccionada no tiene coordenadas de andén.'
-  ));
+  return DBHelper.obtenerCadenaTienda(idSucursal).then(function (cadena) {
+    if (!cadena) {
+      throw crearErrorApp(
+        'SUCURSAL_NO_ENCONTRADA',
+        'No se encontraron los datos de la sucursal seleccionada.'
+      );
+    }
+    return cadena;
+  });
 }
 
 function actualizarEstadoBorrador() {
@@ -542,56 +541,42 @@ function mostrarEstadoCamara(texto, tipo) {
   estado.className = 'estado-texto' + (tipo ? ' ' + tipo : '');
 }
 
-function restaurarEstadoHardwareDesdeBorrador(manifiesto) {
-  if (!manifiesto) {
-    return;
-  }
+// ---------------------------------------------------------------------------
+// Modulo 3: recuperacion del borrador
+// ---------------------------------------------------------------------------
 
+function restaurarEstadoHardwareDesdeBorrador(manifiesto) {
+  if (!manifiesto) return;
+
+  const preview = document.getElementById('preview-evidencia');
+  const btnPreparar = document.getElementById('btn-preparar-camara');
   if (manifiesto.evidenciaFotoBase64) {
-    const preview = document.getElementById('preview-evidencia');
-    const btnPreparar = document.getElementById('btn-preparar-camara');
     if (preview) {
       preview.src = manifiesto.evidenciaFotoBase64;
       preview.hidden = false;
     }
-    if (btnPreparar) {
-      btnPreparar.textContent = 'Tomar otra evidencia';
-    }
-    mostrarEstadoCamara(
-      'Evidencia recuperada del borrador ' + manifiesto.folioDonacion + '.',
-      'exito'
-    );
+    if (btnPreparar) btnPreparar.textContent = 'Tomar otra evidencia';
+    mostrarEstadoCamara('Evidencia recuperada del borrador ' + manifiesto.folioDonacion + '.', 'exito');
   }
 
-  if (manifiesto.validacionUbicacion === 'en_anden') {
-    const precision = manifiesto.coordenadasAnden
-      ? manifiesto.coordenadasAnden.precisionMetros
-      : null;
+  const validacion = manifiesto.validacionUbicacion;
+  const precision = manifiesto.coordenadasAnden ? manifiesto.coordenadasAnden.precisionMetros : null;
+  if (validacion === 'en_anden') {
     mostrarEstadoGps(
       'Ubicación validada previamente (en_anden' +
         (precision != null ? ', precisión ' + precision + ' m' : '') + ').',
       'exito'
     );
-  } else if (manifiesto.validacionUbicacion === 'fuera_rango') {
+  } else if (validacion === 'fuera_rango') {
     mostrarBloque('bloque-justificacion-gps', true);
-    const inputJustificacion = document.getElementById('input-justificacion-ubicacion');
-    if (inputJustificacion && manifiesto.justificacionUbicacion) {
-      inputJustificacion.value = manifiesto.justificacionUbicacion;
-    }
-    mostrarEstadoGps(
-      'Borrador recuperado con ubicación fuera de rango. Revisa o captura la justificación.',
-      'alerta'
-    );
-  } else if (manifiesto.validacionUbicacion === 'manual_anden') {
+    const input = document.getElementById('input-justificacion-ubicacion');
+    if (input && manifiesto.justificacionUbicacion) input.value = manifiesto.justificacionUbicacion;
+    mostrarEstadoGps('Borrador recuperado con ubicación fuera de rango. Revisa o captura la justificación.', 'alerta');
+  } else if (validacion === 'manual_anden') {
     mostrarBloque('bloque-plan-b-gps', true);
-    const inputFolio = document.getElementById('input-folio-anden');
-    if (inputFolio && manifiesto.folioFisicoAnden) {
-      inputFolio.value = manifiesto.folioFisicoAnden;
-    }
-    mostrarEstadoGps(
-      'Borrador recuperado con Plan B manual. Revisa el folio físico.',
-      'alerta'
-    );
+    const input = document.getElementById('input-folio-anden');
+    if (input && manifiesto.folioFisicoAnden) input.value = manifiesto.folioFisicoAnden;
+    mostrarEstadoGps('Borrador recuperado con Plan B manual. Revisa el folio físico.', 'alerta');
   }
 }
 
@@ -646,19 +631,30 @@ function recuperarBorradorActivo() {
     });
 }
 
+// ---------------------------------------------------------------------------
+// Modulo 3A: geolocalizacion (RN-01, Plan B y justificacion)
+// ---------------------------------------------------------------------------
+
 function aplicarResultadoUbicacion(resultado) {
   const inputFolio = document.getElementById('input-folio-anden');
   const inputJustificacion = document.getElementById('input-justificacion-ubicacion');
+  const esEnAnden = resultado.validacionUbicacion === 'en_anden';
+  const esFuera = resultado.validacionUbicacion === 'fuera_rango';
 
-  if (resultado.validacionUbicacion === 'en_anden') {
-    mostrarBloque('bloque-plan-b-gps', false);
-    mostrarBloque('bloque-justificacion-gps', false);
-    if (inputFolio) {
-      inputFolio.value = '';
-    }
-    if (inputJustificacion) {
-      inputJustificacion.value = '';
-    }
+  mostrarBloque('bloque-plan-b-gps', !esEnAnden && !esFuera);
+  mostrarBloque('bloque-justificacion-gps', esFuera);
+  if (inputFolio) {
+    inputFolio.value = (!esEnAnden && !esFuera && borradorActivo && borradorActivo.folioFisicoAnden)
+      ? borradorActivo.folioFisicoAnden
+      : '';
+  }
+  if (inputJustificacion) {
+    inputJustificacion.value = esFuera && borradorActivo && borradorActivo.justificacionUbicacion
+      ? borradorActivo.justificacionUbicacion
+      : '';
+  }
+
+  if (esEnAnden) {
     mostrarEstadoGps(
       'Llegada validada: en andén · ' + resultado.distanciaMetros + ' m · ' +
         resultado.etiquetaPrecision + ' (' + resultado.precisionMetros + ' m).',
@@ -667,42 +663,22 @@ function aplicarResultadoUbicacion(resultado) {
     return;
   }
 
-  if (resultado.validacionUbicacion === 'fuera_rango') {
-    mostrarBloque('bloque-plan-b-gps', false);
-    mostrarBloque('bloque-justificacion-gps', true);
-    if (inputFolio) {
-      inputFolio.value = '';
-    }
-    if (inputJustificacion && borradorActivo && borradorActivo.justificacionUbicacion) {
-      inputJustificacion.value = borradorActivo.justificacionUbicacion;
-    }
+  if (esFuera) {
     mostrarEstadoGps(
       'Fuera de rango: ' + resultado.distanciaMetros + ' m del andén · ' +
         resultado.etiquetaPrecision + '. Captura la justificación escrita.',
       'alerta'
     );
-    if (inputJustificacion && !inputJustificacion.value) {
-      inputJustificacion.focus();
-    }
+    if (inputJustificacion && !inputJustificacion.value) inputJustificacion.focus();
     return;
   }
 
-  mostrarBloque('bloque-justificacion-gps', false);
-  mostrarBloque('bloque-plan-b-gps', true);
-  if (inputJustificacion) {
-    inputJustificacion.value = '';
-  }
   mostrarEstadoGps(
     'Plan B manual: ' + (resultado.mensaje || 'No fue posible validar el GPS.') +
       ' Captura el folio físico de acceso.',
     'alerta'
   );
-  if (inputFolio) {
-    inputFolio.value = borradorActivo && borradorActivo.folioFisicoAnden
-      ? borradorActivo.folioFisicoAnden
-      : '';
-    inputFolio.focus();
-  }
+  if (inputFolio) inputFolio.focus();
 }
 
 function validarYGuardarLlegada() {
@@ -710,17 +686,14 @@ function validarYGuardarLlegada() {
   const idRecolector = obtenerIdSeleccionado('select-recolector');
 
   if (!idSucursal || !idRecolector) {
-    mostrarEstadoGps('Selecciona sucursal y recolector antes de validar la llegada.', 'error');
-    return Promise.reject(crearErrorApp(
-      'SELECCION_REQUERIDA',
-      'Selecciona sucursal y recolector antes de validar la llegada.'
-    ));
+    const mensaje = 'Selecciona sucursal y recolector antes de validar la llegada.';
+    mostrarEstadoGps(mensaje, 'error');
+    return Promise.reject(crearErrorApp('SELECCION_REQUERIDA', mensaje));
   }
 
   mostrarEstadoGps('Consultando ubicación del dispositivo...', '');
 
-  // Si los datos ya están en el dataset, se invoca getCurrentPosition dentro del
-  // mismo gesto de usuario. iOS es más estricto con las llamadas diferidas.
+  // Llamada directa dentro del gesto de usuario para iOS.
   const sucursalSync = obtenerDatosSucursalSeleccionadaSync();
   const promesaValidacion = sucursalSync
     ? GeoHelper.validarLlegadaAnden(sucursalSync)
@@ -730,35 +703,29 @@ function validarYGuardarLlegada() {
 
   return promesaValidacion
     .then(function (resultado) {
-      const inputJustificacion = document.getElementById('input-justificacion-ubicacion');
-      const justificacionActual = (inputJustificacion && inputJustificacion.value.trim()) ||
-        (borradorActivo && borradorActivo.justificacionUbicacion) ||
-        '';
+      const input = document.getElementById('input-justificacion-ubicacion');
+      const justificacion = (input && input.value.trim()) ||
+        (borradorActivo && borradorActivo.justificacionUbicacion) || '';
 
       return guardarCambiosBorrador({
         coordenadasAnden: resultado.coordenadasAnden || null,
         validacionUbicacion: resultado.validacionUbicacion,
         folioFisicoAnden: '',
-        justificacionUbicacion: resultado.validacionUbicacion === 'fuera_rango'
-          ? justificacionActual
-          : ''
+        justificacionUbicacion: resultado.validacionUbicacion === 'fuera_rango' ? justificacion : ''
       }).then(function () {
         aplicarResultadoUbicacion(resultado);
         return resultado;
       });
     })
     .catch(function (error) {
-      mostrarEstadoGps(
-        error && error.message ? error.message : 'No fue posible validar la ubicación.',
-        'error'
-      );
+      mostrarEstadoGps(error && error.message ? error.message : 'No fue posible validar la ubicación.', 'error');
       throw error;
     });
 }
 
 function guardarPlanBManual() {
-  const inputFolio = document.getElementById('input-folio-anden');
-  const valor = inputFolio ? inputFolio.value : '';
+  const input = document.getElementById('input-folio-anden');
+  const valor = input ? input.value : '';
 
   mostrarEstadoGps('Validando folio físico del Plan B...', '');
 
@@ -772,46 +739,30 @@ function guardarPlanBManual() {
     })
     .then(function () {
       mostrarBloque('bloque-justificacion-gps', false);
-      if (inputFolio) {
-        inputFolio.value = valor.trim();
-      }
-      mostrarEstadoGps(
-        'Plan B registrado: ' + valor.trim() + '. La llegada queda como manual_anden.',
-        'exito'
-      );
+      if (input) input.value = valor.trim();
+      mostrarEstadoGps('Plan B registrado: ' + valor.trim() + '. La llegada queda como manual_anden.', 'exito');
     })
     .catch(function (error) {
-      mostrarEstadoGps(
-        error && error.message ? error.message : 'No fue posible guardar el folio del Plan B.',
-        'error'
-      );
+      mostrarEstadoGps(error && error.message ? error.message : 'No fue posible guardar el folio del Plan B.', 'error');
       throw error;
     });
 }
 
 function guardarJustificacionUbicacion() {
-  const inputJustificacion = document.getElementById('input-justificacion-ubicacion');
-  const valor = inputJustificacion ? inputJustificacion.value : '';
+  const input = document.getElementById('input-justificacion-ubicacion');
+  const valor = input ? input.value : '';
 
   mostrarEstadoGps('Guardando justificación de ubicación...', '');
 
   return GeoHelper.validarJustificacion(valor)
     .then(function (resultado) {
-      return guardarCambiosBorrador({
-        justificacionUbicacion: resultado.justificacionUbicacion
-      });
+      return guardarCambiosBorrador({ justificacionUbicacion: resultado.justificacionUbicacion });
     })
     .then(function () {
-      mostrarEstadoGps(
-        'Justificación guardada. El manifiesto sigue fuera de rango y listo para el cierre.',
-        'exito'
-      );
+      mostrarEstadoGps('Justificación guardada. El manifiesto sigue fuera de rango y listo para el cierre.', 'exito');
     })
     .catch(function (error) {
-      mostrarEstadoGps(
-        error && error.message ? error.message : 'No fue posible guardar la justificación.',
-        'error'
-      );
+      mostrarEstadoGps(error && error.message ? error.message : 'No fue posible guardar la justificación.', 'error');
       throw error;
     });
 }
@@ -830,69 +781,36 @@ function inicializarFlujoGPS() {
 
   if (btnPreparar) {
     btnPreparar.addEventListener('click', function () {
-      const idSucursal = obtenerIdSeleccionado('select-sucursal');
-      const idRecolector = obtenerIdSeleccionado('select-recolector');
-
-      if (!idSucursal || !idRecolector) {
+      if (!obtenerIdSeleccionado('select-sucursal') || !obtenerIdSeleccionado('select-recolector')) {
         mostrarEstadoGps('Selecciona sucursal y recolector antes de validar la llegada.', 'error');
         return;
       }
 
       GeoHelper.consultarEstadoPermisoGeo()
         .then(function (estado) {
-          if (estado === 'granted') {
-            if (aviso) {
-              aviso.hidden = true;
-            }
-            return validarYGuardarLlegada();
-          }
-
+          if (aviso) aviso.hidden = estado !== 'prompt';
+          if (estado === 'granted') return validarYGuardarLlegada();
           if (estado === 'denied') {
-            if (aviso) {
-              aviso.hidden = true;
-            }
             mostrarBloque('bloque-plan-b-gps', true);
-            mostrarEstadoGps(
-              'El permiso de ubicación está bloqueado. Usa el Plan B con el folio físico de acceso.',
-              'alerta'
-            );
+            mostrarEstadoGps('El permiso de ubicación está bloqueado. Usa el Plan B con el folio físico de acceso.', 'alerta');
             const inputFolio = document.getElementById('input-folio-anden');
-            if (inputFolio) {
-              inputFolio.focus();
-            }
+            if (inputFolio) inputFolio.focus();
             return null;
           }
-
-          if (aviso) {
-            aviso.hidden = false;
-          }
-          mostrarEstadoGps(
-            'Revisa el aviso y confirma la consulta de ubicación.',
-            ''
-          );
+          mostrarEstadoGps('Revisa el aviso y confirma la consulta de ubicación.', '');
           return null;
         })
         .catch(function (error) {
-          mostrarEstadoGps(
-            error && error.message
-              ? error.message
-              : 'No fue posible consultar el permiso de ubicación.',
-            'error'
-          );
+          mostrarEstadoGps(error && error.message ? error.message : 'No fue posible consultar el permiso de ubicación.', 'error');
         });
     });
   }
 
   if (btnConfirmar) {
     btnConfirmar.addEventListener('click', function () {
-      if (aviso) {
-        aviso.hidden = true;
-      }
+      if (aviso) aviso.hidden = true;
       validarYGuardarLlegada().catch(function (error) {
-        console.error(
-          '[App] Error al validar la llegada:',
-          error && error.codigo ? error.codigo : error
-        );
+        registrarErrorApp('Error al validar la llegada', error);
       });
     });
   }
@@ -900,10 +818,7 @@ function inicializarFlujoGPS() {
   if (btnPlanB) {
     btnPlanB.addEventListener('click', function () {
       guardarPlanBManual().catch(function (error) {
-        console.error(
-          '[App] Error al guardar el Plan B:',
-          error && error.codigo ? error.codigo : error
-        );
+        registrarErrorApp('Error al guardar el Plan B', error);
       });
     });
   }
@@ -911,14 +826,15 @@ function inicializarFlujoGPS() {
   if (btnJustificacion) {
     btnJustificacion.addEventListener('click', function () {
       guardarJustificacionUbicacion().catch(function (error) {
-        console.error(
-          '[App] Error al guardar la justificación:',
-          error && error.codigo ? error.codigo : error
-        );
+        registrarErrorApp('Error al guardar la justificación', error);
       });
     });
   }
 }
+
+// ---------------------------------------------------------------------------
+// Modulo 3B: camara (pre-permiso, captura, compresion y liberacion)
+// ---------------------------------------------------------------------------
 
 function formatearKilobytes(bytes) {
   const valor = Number(bytes);
@@ -953,10 +869,7 @@ function encenderCamaraUI() {
 
   if (!window.CameraHelper) {
     mostrarEstadoCamara('El módulo de cámara no está disponible.', 'error');
-    return Promise.reject(crearErrorApp(
-      'CAMARA_NO_DISPONIBLE',
-      'El módulo de cámara no está disponible.'
-    ));
+    return Promise.reject(crearErrorApp('CAMARA_NO_DISPONIBLE', 'El módulo de cámara no está disponible.'));
   }
 
   mostrarEstadoCamara('Encendiendo cámara...', '');
@@ -964,48 +877,29 @@ function encenderCamaraUI() {
   return CameraHelper.iniciarCamara('environment', visor)
     .then(function (info) {
       controlesCamaraActiva(true);
-      mostrarEstadoCamara(
-        'Cámara activa (' + info.etiqueta + '). Enfoca la evidencia y pulsa Capturar.',
-        ''
-      );
+      mostrarEstadoCamara('Cámara activa (' + info.etiqueta + '). Enfoca la evidencia y pulsa Capturar.', '');
       return info;
     })
     .catch(function (error) {
       controlesCamaraActiva(false);
-      mostrarEstadoCamara(
-        error && error.message
-          ? error.message
-          : 'No fue posible encender la cámara.',
-        'error'
-      );
+      mostrarEstadoCamara(error && error.message ? error.message : 'No fue posible encender la cámara.', 'error');
       throw error;
     });
 }
 
 function apagarCamaraUI() {
   const visor = document.getElementById('visor-camara');
-
-  if (window.CameraHelper) {
-    CameraHelper.detenerCamara(visor);
-  }
-  controlesCamaraAlApagar();
-}
-
-function controlesCamaraAlApagar() {
-  const btnPreparar = document.getElementById('btn-preparar-camara');
   const preview = document.getElementById('preview-evidencia');
+  const btnPreparar = document.getElementById('btn-preparar-camara');
   const tieneEvidencia = preview && !preview.hidden;
 
+  if (window.CameraHelper) CameraHelper.detenerCamara(visor);
   controlesCamaraActiva(false);
   if (btnPreparar) {
-    btnPreparar.textContent = tieneEvidencia
-      ? 'Tomar otra evidencia'
-      : 'Solicitar Acceso a Cámara';
+    btnPreparar.textContent = tieneEvidencia ? 'Tomar otra evidencia' : 'Solicitar Acceso a Cámara';
   }
   mostrarEstadoCamara(
-    tieneEvidencia
-      ? 'Cámara apagada. La evidencia capturada se conserva en el borrador.'
-      : 'Cámara apagada.',
+    tieneEvidencia ? 'Cámara apagada. La evidencia capturada se conserva en el borrador.' : 'Cámara apagada.',
     ''
   );
 }
@@ -1019,62 +913,41 @@ function capturarEvidenciaUI() {
 
   if (!window.CameraHelper) {
     mostrarEstadoCamara('El módulo de cámara no está disponible.', 'error');
-    return Promise.reject(crearErrorApp(
-      'CAMARA_NO_DISPONIBLE',
-      'El módulo de cámara no está disponible.'
-    ));
+    return Promise.reject(crearErrorApp('CAMARA_NO_DISPONIBLE', 'El módulo de cámara no está disponible.'));
   }
 
-  if (btnCapturar) {
-    btnCapturar.disabled = true;
-  }
+  if (btnCapturar) btnCapturar.disabled = true;
   mostrarEstadoCamara('Capturando y comprimiendo evidencia...', '');
 
   return CameraHelper.capturarEvidencia(visor, canvas)
     .then(function (evidencia) {
-      return guardarCambiosBorrador({
-        evidenciaFotoBase64: evidencia.dataUrl
-      }).then(function () {
+      return guardarCambiosBorrador({ evidenciaFotoBase64: evidencia.dataUrl }).then(function () {
         if (preview) {
           preview.src = evidencia.dataUrl;
           preview.hidden = false;
         }
         controlesCamaraActiva(false);
-        if (btnPreparar) {
-          btnPreparar.textContent = 'Tomar otra evidencia';
-        }
+        if (btnPreparar) btnPreparar.textContent = 'Tomar otra evidencia';
         mostrarEstadoCamara(
           'Evidencia guardada: ' + evidencia.ancho + 'x' + evidencia.alto +
-            ' px · JPEG 0.7 · ~' + formatearKilobytes(evidencia.bytesAproximados) +
-            '. Cámara apagada.',
+            ' px · JPEG 0.7 · ~' + formatearKilobytes(evidencia.bytesAproximados) + '. Cámara apagada.',
           'exito'
         );
         return evidencia;
       });
     })
     .catch(function (error) {
-      mostrarEstadoCamara(
-        error && error.message
-          ? error.message
-          : 'No fue posible capturar la evidencia.',
-        'error'
-      );
-
+      mostrarEstadoCamara(error && error.message ? error.message : 'No fue posible capturar la evidencia.', 'error');
       if (window.CameraHelper && CameraHelper.estaActiva()) {
         controlesCamaraActiva(true);
       } else {
         controlesCamaraActiva(false);
-        if (btnPreparar) {
-          btnPreparar.textContent = 'Solicitar Acceso a Cámara';
-        }
+        if (btnPreparar) btnPreparar.textContent = 'Solicitar Acceso a Cámara';
       }
-
       throw error;
     })
     .finally(function () {
-      if (btnCapturar) {
-        btnCapturar.disabled = false;
-      }
+      if (btnCapturar) btnCapturar.disabled = false;
     });
 }
 
@@ -1087,34 +960,22 @@ function alternarCamaraUI() {
     return Promise.resolve(null);
   }
 
-  if (btnAlternar) {
-    btnAlternar.disabled = true;
-  }
+  if (btnAlternar) btnAlternar.disabled = true;
   mostrarEstadoCamara('Cambiando de cámara...', '');
 
   return CameraHelper.alternarCamara(visor)
     .then(function (info) {
       controlesCamaraActiva(true);
-      mostrarEstadoCamara(
-        'Cámara activa (' + info.etiqueta + '). Enfoca la evidencia y pulsa Capturar.',
-        ''
-      );
+      mostrarEstadoCamara('Cámara activa (' + info.etiqueta + '). Enfoca la evidencia y pulsa Capturar.', '');
       return info;
     })
     .catch(function (error) {
       controlesCamaraActiva(false);
-      mostrarEstadoCamara(
-        error && error.message
-          ? error.message
-          : 'No fue posible cambiar de cámara.',
-        'error'
-      );
+      mostrarEstadoCamara(error && error.message ? error.message : 'No fue posible cambiar de cámara.', 'error');
       throw error;
     })
     .finally(function () {
-      if (btnAlternar) {
-        btnAlternar.disabled = false;
-      }
+      if (btnAlternar) btnAlternar.disabled = false;
     });
 }
 
@@ -1136,43 +997,24 @@ function inicializarFlujoCamara() {
       CameraHelper.consultarEstadoPermisoCamara()
         .then(function (estado) {
           if (estado === 'denied') {
-            mostrarEstadoCamara(
-              'El permiso de cámara está bloqueado. Habilítalo en los ajustes del navegador para capturar la evidencia.',
-              'error'
-            );
+            mostrarEstadoCamara('El permiso de cámara está bloqueado. Habilítalo en los ajustes del navegador.', 'error');
             return;
           }
-
-          if (aviso) {
-            aviso.hidden = false;
-          }
-          mostrarEstadoCamara(
-            'Revisa el aviso de privacidad y confirma el acceso a la cámara.',
-            ''
-          );
+          if (aviso) aviso.hidden = false;
+          mostrarEstadoCamara('Revisa el aviso de privacidad y confirma el acceso a la cámara.', '');
         })
         .catch(function () {
-          if (aviso) {
-            aviso.hidden = false;
-          }
-          mostrarEstadoCamara(
-            'Revisa el aviso de privacidad y confirma el acceso a la cámara.',
-            ''
-          );
+          if (aviso) aviso.hidden = false;
+          mostrarEstadoCamara('Revisa el aviso de privacidad y confirma el acceso a la cámara.', '');
         });
     });
   }
 
   if (btnConfirmar) {
     btnConfirmar.addEventListener('click', function () {
-      if (aviso) {
-        aviso.hidden = true;
-      }
+      if (aviso) aviso.hidden = true;
       encenderCamaraUI().catch(function (error) {
-        console.error(
-          '[App] Error al encender la cámara:',
-          error && error.codigo ? error.codigo : error
-        );
+        registrarErrorApp('Error al encender la cámara', error);
       });
     });
   }
@@ -1180,10 +1022,7 @@ function inicializarFlujoCamara() {
   if (btnCapturar) {
     btnCapturar.addEventListener('click', function () {
       capturarEvidenciaUI().catch(function (error) {
-        console.error(
-          '[App] Error al capturar la evidencia:',
-          error && error.codigo ? error.codigo : error
-        );
+        registrarErrorApp('Error al capturar la evidencia', error);
       });
     });
   }
@@ -1191,17 +1030,12 @@ function inicializarFlujoCamara() {
   if (btnAlternar) {
     btnAlternar.addEventListener('click', function () {
       alternarCamaraUI().catch(function (error) {
-        console.error(
-          '[App] Error al alternar la cámara:',
-          error && error.codigo ? error.codigo : error
-        );
+        registrarErrorApp('Error al alternar la cámara', error);
       });
     });
   }
 
-  if (btnApagar) {
-    btnApagar.addEventListener('click', apagarCamaraUI);
-  }
+  if (btnApagar) btnApagar.addEventListener('click', apagarCamaraUI);
 
   window.addEventListener('pagehide', function () {
     CameraHelper.detenerCamara(document.getElementById('visor-camara'));
