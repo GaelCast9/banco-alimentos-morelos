@@ -12,11 +12,13 @@ Aplicación Web Progresiva (PWA) **Offline-First** desarrollada 100% en JavaScri
 
 ## Estrategias de Caché (`sw.js`)
 
+Todos los datos se consumen de la API REST propia: `API_BASE = 'https://bancoalimentos.163-192-158-217.sslip.io/api'` (definida en `app.js` y `sw.js`).
+
 | Caché | Recurso | Estrategia | Control de Frescura / Cuota |
 | :--- | :--- | :--- | :--- |
-| `ba-static-v7` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v7` para propagar la simplificación de `app.js` del Módulo 3. |
-| `ba-catalogos-v1` | Catálogos (`cadenas-comerciales`, `recolectores`, `categorias-producto`) | **Cache First con TTL** | Cabecera personalizada `x-sw-timestamp` con vigencia de **24 horas** y respaldo offline si falla la red. |
-| `ba-manifiestos-v1` | Historial consolidado de manifiestos | **Network First con Fallback a Caché** | Cuota dinámica limitada a **30 manifiestos** con expulsión **FIFO**. |
+| `ba-static-v8` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v8` al migrar los datos de `data/` a la API REST propia. |
+| `ba-catalogos-v2` | Catálogos de la API (`/api/cadenas`, `/api/recolectores`, `/api/categorias`) | **Cache First con TTL** | Cabecera personalizada `x-sw-timestamp` con vigencia de **24 horas** y respaldo offline si falla la red. |
+| `ba-manifiestos-v2` | Historial de manifiestos (`/api/manifiestos`) | **Network First con Fallback a Caché** | Cada manifiesto se guarda como entrada propia (`/api/manifiestos/:folio`). Cuota limitada a **30 manifiestos** con expulsión **FIFO**: sin conexión, la lista se reconstruye con los 30 más recientes. |
 
 ## Persistencia local (`db-helper.js`)
 
@@ -26,8 +28,8 @@ Las escrituras resuelven su promesa en `tx.oncomplete`. Una solicitud `put()` o 
 
 | Object Store | KeyPath | Índice | Contenido |
 | :--- | :--- | :--- | :--- |
-| `cadenas_tiendas` | `idSucursal` | — | Catálogo de `data/cadenas-comerciales.json`. |
-| `categorias_alimento` | `idCategoria` | — | Catálogo de `data/categorias-producto.json`. |
+| `cadenas_tiendas` | `idSucursal` | — | Catálogo de `GET /api/cadenas`. |
+| `categorias_alimento` | `idCategoria` | — | Catálogo de `GET /api/categorias`. |
 | `outbox_donaciones` | `folioDonacion` | `estatusSync` (no único) | Manifiesto completo, con sus lotes dentro del arreglo `lotes`. |
 | `bitacora_acopio` | `folioDonacion` | — | Copia consolidada al sincronizar, sin la fotografía Base64. |
 
@@ -113,7 +115,7 @@ Validación local en Chrome de escritorio, con perfil aislado: esquema de los cu
 El núcleo compartido `sync-core.js` se carga tanto en la página como en el Service Worker (sin `window`, sin DOM y sin `async/await`):
 
 - `SyncCore.SYNC_TAG = 'sync-outbox'`.
-- `SyncCore.SYNC_ENDPOINT = 'https://jsonplaceholder.typicode.com/posts'` (API REST simulada; CORS y `POST` disponibles sobre HTTPS, apta para GitHub Pages).
+- `SyncCore.SYNC_ENDPOINT = 'https://bancoalimentos.163-192-158-217.sslip.io/api/manifiestos'` (API REST propia sobre HTTPS con CORS; idempotente por `folioDonacion` / `X-Folio-Donacion`).
 - `SyncCore.enviarManifiesto(manifiesto)` serializa el manifiesto a JSON, hace `fetch` con `POST`, exige `response.ok` y aplica un timeout de 20 s con `AbortController`. El folio también viaja en la cabecera `X-Folio-Donacion` para permitir idempotencia en un API propio.
 - `SyncCore.procesarOutbox({ notificar })` obtiene `DBHelper.obtenerPendientes()`, envía un manifiesto a la vez con `reduce` + promesas y solo entonces llama `DBHelper.marcarManifiestoSincronizado(folio)` (transacción atómica outbox + bitácora).
 
@@ -280,7 +282,7 @@ Cada error tiene la forma `{ codigo, mensaje, campo }`. Ejemplos de `codigo`: `C
 
 El tablero se consolida al abrir la pestaña, al pulsar **Actualizar**, después de cada cierre y con cada evento `sync-estado` de sincronización. Combina tres fuentes, sin duplicar folios:
 
-1. `data/manifiestos.json`: consolidado remoto con estrategia Network First y respaldo en caché.
+1. `GET /api/manifiestos`: consolidado remoto con estrategia Network First y respaldo en caché.
 2. `DBHelper.obtenerBitacoraAcopio()`: manifiestos ya sincronizados desde este dispositivo.
 3. `DBHelper.obtenerPendientes()`: manifiestos cerrados que aún no se envían. Así el centro de acopio conoce el volumen antes de que regrese el camión, incluso sin conexión.
 

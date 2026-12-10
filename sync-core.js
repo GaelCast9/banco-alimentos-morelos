@@ -2,7 +2,7 @@
   var SyncCore = contextoGlobal.SyncCore || {};
 
   var SYNC_TAG = 'sync-outbox';
-  var SYNC_ENDPOINT = 'https://jsonplaceholder.typicode.com/posts';
+  var SYNC_ENDPOINT = 'https://bancoalimentos.163-192-158-217.sslip.io/api/manifiestos';
   var TIMEOUT_ENVIO_MS = 20000;
 
   function crearError(codigo, mensaje) {
