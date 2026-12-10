@@ -3,7 +3,8 @@ const API_BASE = 'https://bancoalimentos.163-192-158-217.sslip.io/api';
 
 // Registro del Service Worker (ruta relativa)
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js')
+  // updateViaCache: 'none' revisa sw.js y sus importScripts sin usar el cache HTTP
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
     .then((registro) => {
       console.log('[SW] Registrado con scope:', registro.scope);
     })

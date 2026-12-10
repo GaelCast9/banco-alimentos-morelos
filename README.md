@@ -16,7 +16,7 @@ Todos los datos se consumen de la API REST propia: `API_BASE = 'https://bancoali
 
 | Caché | Recurso | Estrategia | Control de Frescura / Cuota |
 | :--- | :--- | :--- | :--- |
-| `ba-static-v8` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. La versión pasó a `v8` al migrar los datos de `data/` a la API REST propia. |
+| `ba-static-v9` | App Shell (`index.html`, `styles.css`, `manifest.json`, módulos JS, iconos `192x192` y `512x512`) | **Cache First** | Versionado de caché y limpieza automática en `activate`. El precache usa `cache: 'reload'` y el registro `updateViaCache: 'none'` para no guardar copias viejas del caché HTTP de GitHub Pages (`max-age=600`). |
 | `ba-catalogos-v2` | Catálogos de la API (`/api/cadenas`, `/api/recolectores`, `/api/categorias`) | **Cache First con TTL** | Cabecera personalizada `x-sw-timestamp` con vigencia de **24 horas** y respaldo offline si falla la red. |
 | `ba-manifiestos-v2` | Historial de manifiestos (`/api/manifiestos`) | **Network First con Fallback a Caché** | Cada manifiesto se guarda como entrada propia (`/api/manifiestos/:folio`). Cuota limitada a **30 manifiestos** con expulsión **FIFO**: sin conexión, la lista se reconstruye con los 30 más recientes. |
 
