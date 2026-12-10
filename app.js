@@ -1,3 +1,6 @@
+// API REST propia (Oracle + Caddy, HTTPS con CORS)
+const API_BASE = 'https://bancoalimentos.163-192-158-217.sslip.io/api';
+
 // Registro del Service Worker (ruta relativa)
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js')
@@ -120,7 +123,7 @@ function persistirSiHayHelper(guardar, datos, procedencia) {
 }
 
 function cargarCadenasConRespaldo() {
-  return obtenerJsonConMeta('./data/cadenas-comerciales.json')
+  return obtenerJsonConMeta(`${API_BASE}/cadenas`)
     .then((resultado) => persistirSiHayHelper(
       DBHelper.guardarCadenasTiendas,
       resultado.datos,
@@ -137,7 +140,7 @@ function cargarCadenasConRespaldo() {
 }
 
 function cargarCategoriasConRespaldo() {
-  return obtenerJsonConMeta('./data/categorias-producto.json')
+  return obtenerJsonConMeta(`${API_BASE}/categorias`)
     .then((resultado) => persistirSiHayHelper(
       DBHelper.guardarCategoriasAlimento,
       resultado.datos,
@@ -154,7 +157,7 @@ function cargarCategoriasConRespaldo() {
 }
 
 function cargarRecolectores() {
-  return obtenerJsonConMeta('./data/recolectores.json')
+  return obtenerJsonConMeta(`${API_BASE}/recolectores`)
     .then((resultado) => ({
       ok: true,
       datos: resultado.datos,
@@ -282,64 +285,27 @@ function poblarSelectCategorias(categorias) {
   });
 }
 
-// Carga de historial de manifiestos (Network First + FIFO + sincronizados locales)
+// Carga de historial de manifiestos (Network First + FIFO)
 function cargarHistorialManifiestos() {
   const estado = document.getElementById('estado-historial');
   const lista = document.getElementById('lista-historial-manifiestos');
   if (estado) estado.textContent = 'Consultando manifiestos...';
 
-  const promesaRemotos = fetch('./data/manifiestos.json')
+  return fetch(`${API_BASE}/manifiestos`)
     .then((respuesta) => {
       if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
       return respuesta.json();
     })
-    .then((datos) => ({ ok: true, datos: Array.isArray(datos) ? datos : [] }))
-    .catch((error) => ({ ok: false, datos: [], error: error }));
-
-  const promesaSincronizados = (window.DBHelper && typeof DBHelper.obtenerSincronizados === 'function')
-    ? DBHelper.obtenerSincronizados().catch(() => [])
-    : Promise.resolve([]);
-
-  return Promise.all([promesaRemotos, promesaSincronizados])
-    .then((resultados) => {
-      const remotos = resultados[0];
-      const sincronizados = Array.isArray(resultados[1]) ? resultados[1].slice() : [];
-
-      if (!remotos.ok && !sincronizados.length) {
-        throw remotos.error || new Error('Sin datos disponibles');
-      }
-
-      sincronizados.sort((a, b) => {
-        const fechaA = String((a && (a.timestampSincronizacion || a.timestampCierre)) || '');
-        const fechaB = String((b && (b.timestampSincronizacion || b.timestampCierre)) || '');
-        return fechaB.localeCompare(fechaA);
-      });
-
-      const vistos = {};
-      const consolidados = [];
-
-      sincronizados.forEach((m) => {
-        if (!m || !m.folioDonacion || vistos[m.folioDonacion]) return;
-        vistos[m.folioDonacion] = true;
-        consolidados.push(m);
-      });
-
-      remotos.datos.forEach((m) => {
-        if (!m || !m.folioDonacion || vistos[m.folioDonacion]) return;
-        vistos[m.folioDonacion] = true;
-        consolidados.push(m);
-      });
-
+    .then((manifiestos) => {
       if (estado) {
-        estado.textContent = `Se cargaron ${consolidados.length} manifiestos consolidados.`;
+        estado.textContent = `Se cargaron ${manifiestos.length} manifiestos consolidados.`;
       }
       if (!lista) return;
       lista.innerHTML = '';
 
-      consolidados.forEach((m) => {
+      manifiestos.forEach((m) => {
         const li = document.createElement('li');
-        const cantidadLotes = m.lotes ? m.lotes.length : 0;
-        li.textContent = `${m.folioDonacion} | Sucursal: ${m.idSucursal} | Lotes: ${cantidadLotes} | Estado: ${m.estatusSync || 'sincronizado'}`;
+        li.textContent = `${m.folioDonacion} | Sucursal: ${m.idSucursal} | Lotes: ${m.lotes.length} | Estado: ${m.estatusSync}`;
         lista.appendChild(li);
       });
     })
@@ -1601,7 +1567,7 @@ function cerrarManifiestoActual() {
 
 // Tablero: consolidado remoto (Network First) + bitacora local + pendientes del outbox.
 function obtenerConsolidadoRemoto() {
-  return fetch('./data/manifiestos.json')
+  return fetch(`${API_BASE}/manifiestos`)
     .then(function (respuesta) {
       return respuesta.ok ? respuesta.json() : [];
     })

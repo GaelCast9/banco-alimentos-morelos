@@ -1,10 +1,13 @@
 // Modulos compartidos con la pagina (DBHelper y nucleo de sincronizacion)
 importScripts('./db-helper.js', './sync-core.js');
 
+// API REST propia (Oracle + Caddy, HTTPS con CORS)
+const API_BASE = 'https://bancoalimentos.163-192-158-217.sslip.io/api';
+
 // Configuracion de caches, TTL (24h) y limite FIFO (30)
-const CACHE_STATIC = 'ba-static-v7';
-const CACHE_CATALOGOS = 'ba-catalogos-v1';
-const CACHE_MANIFIESTOS = 'ba-manifiestos-v1';
+const CACHE_STATIC = 'ba-static-v8';
+const CACHE_CATALOGOS = 'ba-catalogos-v2';
+const CACHE_MANIFIESTOS = 'ba-manifiestos-v2';
 
 const CACHES_VALIDAS = [
   CACHE_STATIC,
@@ -58,17 +61,13 @@ self.addEventListener('activate', (event) => {
 
 // Clasificadores de rutas por estrategia
 function esPeticionCatalogo(url) {
-  return url.pathname.includes('/data/cadenas-comerciales') ||
-         url.pathname.includes('/data/categorias-producto') ||
-         url.pathname.includes('/data/recolectores') ||
-         url.pathname.includes('/api/cadenas') ||
-         url.pathname.includes('/api/categorias') ||
-         url.pathname.includes('/api/recolectores');
+  return url.href.startsWith(`${API_BASE}/cadenas`) ||
+         url.href.startsWith(`${API_BASE}/categorias`) ||
+         url.href.startsWith(`${API_BASE}/recolectores`);
 }
 
 function esPeticionManifiestos(url) {
-  return url.pathname.includes('/data/manifiestos') ||
-         url.pathname.includes('/api/manifiestos');
+  return url.href === `${API_BASE}/manifiestos`;
 }
 
 // Guardado en cache inyectando cabecera x-sw-timestamp
@@ -155,32 +154,58 @@ function estrategiaCatalogosConTTL(request) {
 }
 
 // Estrategia 3: Network First con fallback a cache y cuota FIFO (Manifiestos)
+// Cada manifiesto se guarda como una entrada propia (/api/manifiestos/:folio),
+// asi el limite de 30 aplica a manifiestos y no a "una sola lista".
+function guardarManifiestosIndividuales(manifiestos) {
+  return caches.open(CACHE_MANIFIESTOS)
+    .then((cache) => {
+      // Guardado en orden cronologico: los mas viejos quedan al inicio y salen primero (FIFO)
+      return manifiestos.reduce((cadena, m) => {
+        return cadena.then(() => {
+          if (!m || !m.folioDonacion) return null;
+          return cache.put(
+            `${API_BASE}/manifiestos/${encodeURIComponent(m.folioDonacion)}`,
+            new Response(JSON.stringify(m), { headers: { 'Content-Type': 'application/json' } })
+          );
+        });
+      }, Promise.resolve());
+    })
+    .then(() => limpiarCacheFIFO(CACHE_MANIFIESTOS, MAX_MANIFIESTOS_FIFO));
+}
+
+// Offline: reconstruye la lista con los (maximo 30) manifiestos que sobrevivieron al FIFO
+function listaManifiestosDesdeCache() {
+  return caches.open(CACHE_MANIFIESTOS)
+    .then((cache) => {
+      return cache.keys()
+        .then((llaves) => Promise.all(
+          llaves.map((llave) => cache.match(llave).then((r) => r.json()))
+        ));
+    })
+    .then((manifiestos) => {
+      if (!manifiestos.length) {
+        return new Response(
+          JSON.stringify({ error: 'Historial no disponible sin conexión.' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      return new Response(JSON.stringify(manifiestos), {
+        headers: { 'Content-Type': 'application/json', 'x-sw-fallback': 'cache-fifo' }
+      });
+    });
+}
+
 function estrategiaManifiestosNetworkFirst(request) {
   return fetch(request)
     .then((networkResponse) => {
-      if (networkResponse && networkResponse.ok) {
-        const copiaParaCache = networkResponse.clone();
-
-        return caches.open(CACHE_MANIFIESTOS)
-          .then((cache) => cache.put(request, copiaParaCache))
-          .then(() => limpiarCacheFIFO(CACHE_MANIFIESTOS, MAX_MANIFIESTOS_FIFO))
-          .then(() => networkResponse);
+      if (!networkResponse || !networkResponse.ok) {
+        return networkResponse;
       }
-      return networkResponse;
+      return networkResponse.clone().json()
+        .then((manifiestos) => guardarManifiestosIndividuales(Array.isArray(manifiestos) ? manifiestos : []))
+        .then(() => networkResponse);
     })
-    .catch(() => {
-      return caches.open(CACHE_MANIFIESTOS)
-        .then((cache) => cache.match(request))
-        .then((cachedResponse) => {
-          if (cachedResponse) {
-            return cachedResponse;
-          }
-          return new Response(
-            JSON.stringify({ error: 'Historial no disponible sin conexión.' }),
-            { status: 503, headers: { 'Content-Type': 'application/json' } }
-          );
-        });
-    });
+    .catch(() => listaManifiestosDesdeCache());
 }
 
 // Enrutador de peticiones GET
