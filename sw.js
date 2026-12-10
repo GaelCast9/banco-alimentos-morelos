@@ -5,7 +5,7 @@ importScripts('./db-helper.js', './sync-core.js');
 const API_BASE = 'https://bancoalimentos.163-192-158-217.sslip.io/api';
 
 // Configuracion de caches, TTL (24h) y limite FIFO (30)
-const CACHE_STATIC = 'ba-static-v8';
+const CACHE_STATIC = 'ba-static-v9';
 const CACHE_CATALOGOS = 'ba-catalogos-v2';
 const CACHE_MANIFIESTOS = 'ba-manifiestos-v2';
 
@@ -39,7 +39,8 @@ const APP_SHELL_FILES = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_STATIC)
-      .then((cache) => cache.addAll(APP_SHELL_FILES))
+      // cache: 'reload' evita precachear copias viejas del cache HTTP del navegador
+      .then((cache) => cache.addAll(APP_SHELL_FILES.map((url) => new Request(url, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
